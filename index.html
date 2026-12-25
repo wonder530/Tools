@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>工具目錄</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#17211e;--mute:#5d6b66;--line:#dbe2df;--acc:#0b6b57;--soft:#e0eeea;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101614;--card:#19211e;--ink:#e8efec;--mute:#9aaaa4;--line:#2c3733;--acc:#5cc9ae;--soft:#1e3730;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:640px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+h1{font-size:26px;margin:0 0 16px}
+nav{display:grid;gap:12px}
+nav a{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center;min-height:84px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px;color:inherit;text-decoration:none}
+nav a:active{background:var(--soft)}
+nav a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+nav svg{width:52px;height:52px;padding:12px;border-radius:14px;background:var(--soft);fill:none;stroke:var(--acc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav b{display:block;font-size:18px}
+nav small{color:var(--mute);font-size:14px}
+nav i{font-style:normal;font-size:26px;color:var(--mute)}
+p{color:var(--mute);font-size:14px;margin:18px 2px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>工具目錄</h1>
+<!-- 新增工具：複製一個 <a> 區塊，改連結、圖示、名稱、說明；並把資料夾加進 sw.js 的 FILES -->
+<nav>
+  <a href="qr/">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4M8 8h3v3H8zM14 8h2M8 14v2M13 13h3v3h-3z"/></svg>
+    <span><b>掃描 QR Code</b><small>相機或照片掃描，一鍵複製內容</small></span><i aria-hidden="true">›</i>
+  </a>
+  <a href="watermark/">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 9V7h8v2M12 7v10M10 17h4"/></svg>
+    <span><b>圖片浮水印</b><small>幫圖片加上文字，可調透明度</small></span><i aria-hidden="true">›</i>
+  </a>
+  <a href="yt-sub/">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h9M4 18h9M16 13.5v6l5-3z"/></svg>
+    <span><b>訂閱整理</b><small>分類、篩選並批次退訂 YouTube 頻道</small></span><i aria-hidden="true">›</i>
+  </a>
+</nav>
+<p id="off"></p>
+</main>
+<script>
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready)
+    .then(()=>{document.getElementById('off').textContent='已可離線使用（訂閱整理仍需連線）'}).catch(()=>{});
+}
+</script>
+</body>
+</html>
