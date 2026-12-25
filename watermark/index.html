@@ -71,7 +71,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc);touch-
   <div class="bar">
     <a class="back" href="../" aria-label="回工具目錄">‹</a>
     <h1>圖片浮水印</h1>
-    <label class="btn">選圖<input id="file" type="file" accept="image/*" aria-label="選擇圖片"></label>
+    <label class="btn">選圖<input id="file" type="file" accept="image/*,image/heic,image/heif,.heic,.heif" aria-label="選擇圖片"></label>
     <button class="btn pri" id="save">儲存</button>
   </div>
 
@@ -90,7 +90,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc);touch-
     </div>
 
     <div class="pane on" id="pText" role="tabpanel">
-      <textarea id="txt" aria-label="浮水印文字" placeholder="輸入浮水印文字，可換行"></textarea>
+      <textarea id="txt" aria-label="浮水印文字" placeholder="輸入浮水印文字，可換行。留空就只轉檔、不加浮水印"></textarea>
     </div>
 
     <div class="pane" id="pOp" role="tabpanel">
@@ -138,6 +138,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc);touch-
   <button class="btn" id="close">關閉</button>
 </div>
 
+<script src="../heic/heic.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -215,14 +216,21 @@ $('cc').addEventListener('input',e=>{st.color=e.target.value;update()});
 $('bold').addEventListener('click',()=>{st.bold=!st.bold;update()});
 $('shadow').addEventListener('click',()=>{st.shadow=!st.shadow;update()});
 
-$('file').addEventListener('change',e=>{
-  const f=e.target.files[0];if(!f)return;
-  const url=URL.createObjectURL(f),im=new Image();
-  im.onload=()=>{img=im;name=f.name.replace(/\.[^.]+$/,'')||'圖片';isPng=/png/i.test(f.type);
-    $('info').textContent=f.name+'・'+im.naturalWidth+'×'+im.naturalHeight+(Math.max(im.naturalWidth,im.naturalHeight)>MAX?'・輸出長邊 '+MAX:'');
-    update();URL.revokeObjectURL(url);e.target.value=''};
-  im.onerror=()=>{toast('無法讀取這張圖片，請改選 JPG 或 PNG');URL.revokeObjectURL(url)};
-  im.src=url;
+let pickNo=0;
+$('file').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const my=++pickNo,old=$('info').textContent;$('save').disabled=true;
+  try{
+    const o=await openImage(f,()=>{if(my===pickNo)$('info').textContent='HEIF 轉檔中，請稍候…'});
+    if(my!==pickNo)return;
+    img=o.src;name=f.name.replace(/\.[^.]+$/,'')||'圖片';isPng=/png/i.test(f.type);
+    $('info').textContent=f.name+'・'+o.w+'×'+o.h+(o.heif?'・將存成 JPG':'')+(Math.max(o.w,o.h)>MAX?'・輸出長邊 '+MAX:'');
+    update();
+  }catch(err){
+    if(my!==pickNo)return;
+    $('info').textContent=old;toast('無法讀取這張圖片，檔案可能損壞或太大');
+  }
+  $('save').disabled=false;
 });
 
 if(window.claude&&window.claude.use){claude.use('downloads').then(d=>{dl=d}).catch(()=>{})}
@@ -231,7 +239,7 @@ function showSheet(){$('sheet').classList.add('on')}
 $('close').addEventListener('click',()=>$('sheet').classList.remove('on'));
 
 $('save').addEventListener('click',()=>{
-  const fn=name+'-浮水印.'+(isPng?'png':'jpg');
+  const fn=name+(st.text.trim()?'-浮水印.':'.')+(isPng?'png':'jpg');
   $('save').disabled=true;
   cv.toBlob(async blob=>{
     $('save').disabled=false;

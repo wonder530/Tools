@@ -56,12 +56,13 @@ dialog::backdrop{background:#0008}
     <div class="row"><a class="btn" id="bOpen" target="_blank" rel="noopener noreferrer">開啟連結</a><button id="bPw">只複製 Wi-Fi 密碼</button><button id="bAgain">再掃一個</button></div>
   </div>
   <p id="hint" role="status">也可以從相簿選一張含 QR Code 的圖片。</p>
-  <label class="btn" id="pick">從相簿選圖<input type="file" id="file" accept="image/*"></label>
+  <label class="btn" id="pick">從相簿選圖<input type="file" id="file" accept="image/*,image/heic,image/heif,.heic,.heif"></label>
 </div>
 
 <dialog id="dHist"><div class="top"><h2>掃描紀錄</h2><button id="bClear">全部清除</button><button id="bClose">關閉</button></div><div id="list"></div></dialog>
 
 <script src="jsQR.js"></script>
+<script src="../heic/heic.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -145,18 +146,20 @@ $('bCopy').onclick=()=>copy($('txt').textContent,$('bCopy'),'複製');
 $('bPw').onclick=()=>copy(wifiPw,$('bPw'),'只複製 Wi-Fi 密碼');
 $('torch').onclick=async()=>{const on=$('torch').getAttribute('aria-pressed')!=='true';try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:on}]});$('torch').setAttribute('aria-pressed',on)}catch{$('torch').hidden=true}};
 
-$('file').onchange=e=>{
+let pickNo=0;
+$('file').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
+  const my=++pickNo;
   stop();idle('相機已暫停。');$('res').hidden=true;$('res').style.display='none';$('hint').hidden=false;$('hint').textContent='辨識中…';
-  const url=URL.createObjectURL(f),im=new Image();
-  im.onload=async()=>{
-    let r=await byDet(im);
-    for(const m of [1000,1800,600]){if(r)break;paint(im,im.naturalWidth,im.naturalHeight,m);r=byJs()}
-    URL.revokeObjectURL(url);
+  const now=run,live=()=>my===pickNo&&now===run;
+  try{
+    const o=await openImage(f,()=>{if(live())$('hint').textContent='HEIF 轉檔中，請稍候…'});
+    if(!live())return;
+    let r=await byDet(o.src);
+    for(const m of [1000,1800,600]){if(r)break;paint(o.src,o.w,o.h,m);r=byJs()}
+    if(!live())return;
     if(r)show(r,true);else $('hint').textContent='這張圖片找不到 QR Code，可以先裁切放大再試。';
-  };
-  im.onerror=()=>{URL.revokeObjectURL(url);$('hint').textContent='無法讀取這張圖片，請改選 JPG 或 PNG。'};
-  im.src=url;
+  }catch{if(live())$('hint').textContent='無法讀取這張圖片，檔案可能損壞或太大。'}
 };
 
 function hist(){
