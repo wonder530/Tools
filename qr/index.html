@@ -2,7 +2,8 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<script src="../fit.js"></script>
 <title>掃描 QR Code</title>
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icon-180.png">
@@ -11,7 +12,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#101614;--card:#19211e;--ink:#e8efec;--mute:#9aaaa4;--line:#2c3733;--acc:#5cc9ae;--accink:#06231c;--soft:#1e3730;color-scheme:dark}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-body{margin:0;height:100vh;height:100dvh;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding-top:env(safe-area-inset-top);touch-action:manipulation}
+body{margin:0;position:fixed;left:0;right:0;top:var(--top,0px);height:var(--vh,100%);overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding-top:env(safe-area-inset-top);touch-action:manipulation}
 body>*{width:100%;max-width:640px;margin-inline:auto}
 header{display:flex;align-items:center;gap:6px;padding:8px 12px 8px 4px}
 h1{flex:1;font-size:18px;margin:0;white-space:nowrap}
