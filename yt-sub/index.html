@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>訂閱整理</title>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#17211e;--mute:#5d6b66;--line:#dbe2df;--acc:#0b6b57;--accink:#fff;--soft:#e0eeea;--bad:#b3261e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101614;--card:#19211e;--ink:#e8efec;--mute:#9aaaa4;--line:#2c3733;--acc:#5cc9ae;--accink:#06231c;--soft:#1e3730;--bad:#ff8a80;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+main,header{max-width:860px;margin:auto;padding:0 16px}
+header{display:flex;justify-content:space-between;align-items:center;padding-top:18px;padding-bottom:10px}
+h1{font-size:22px;margin:0}h2{font-size:18px;margin:0 0 8px}
+button,select,input{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:8px 14px;max-width:100%}
+button{cursor:pointer}button:disabled{opacity:.45}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
+.dan{background:var(--bad);color:var(--bg);border-color:var(--bad);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.mute{color:var(--mute);font-size:14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px}
+.chips button{white-space:nowrap;border-radius:22px;flex:none}
+.chips button[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.filters input{grid-column:1/-1}
+.filters>*{width:100%;min-width:0}
+.ch{display:grid;grid-template-columns:28px 44px 1fr;gap:10px;align-items:start;padding:12px;border:1px solid var(--line);background:var(--card);border-radius:12px;margin-bottom:8px;content-visibility:auto;contain-intrinsic-size:auto 118px}
+.ch.on{background:var(--soft);border-color:var(--acc)}
+.ch input{width:24px;height:24px;min-height:0;margin:10px 0;accent-color:var(--acc)}
+.av{width:44px;height:44px;border-radius:50%;background:var(--soft);object-fit:cover;display:grid;place-items:center;font-weight:700}
+.nm{font-weight:600;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.ch select{min-height:40px;padding:4px 8px;font-size:14px;margin-top:6px}
+.bar{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar>div{max-width:828px;margin:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar b{margin-right:auto}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);width:min(560px,calc(100vw - 32px));max-height:85vh;overflow:auto;padding:18px}
+dialog::backdrop{background:#0008}
+dialog input{width:100%}
+li{margin-bottom:8px}ol{padding-left:22px}
+code{overflow-wrap:anywhere;background:var(--soft);padding:2px 5px;border-radius:5px}
+a{color:var(--acc)}
+#msg{padding:12px 14px;border-radius:10px;background:var(--soft);margin-bottom:12px;overflow-wrap:anywhere}
+#msg.err{border:2px solid var(--bad)}
+</style>
+</head>
+<body>
+<header><h1>訂閱整理</h1><button id="bSet">設定</button></header>
+<main>
+<div id="msg" role="status" hidden></div>
+<section class="card" id="src">
+  <h2>載入頻道</h2>
+  <div class="row">
+    <button class="pri" id="bLogin">登入 Google 並載入</button>
+    <button id="bCsv">匯入訂閱 CSV</button>
+    <button id="bDemo">先用示範資料試玩</button>
+  </div>
+  <p class="mute">登入後才能批次退訂。只匯入 CSV 時可以分類，退訂要點進頻道頁自己按。</p>
+</section>
+<section id="app" hidden>
+  <p class="mute" id="stat"></p>
+  <div class="row" style="margin-bottom:10px">
+    <button id="bHist">匯入觀看紀錄</button>
+    <button id="bLast">查最後更新日</button>
+    <button id="bExp">匯出備份 CSV</button>
+  </div>
+  <div class="chips" id="chips" aria-label="分類"></div>
+  <div class="filters">
+    <input id="q" type="search" placeholder="搜尋頻道名稱或說明" aria-label="搜尋">
+    <select id="sort" aria-label="排序">
+      <option value="name">依名稱</option><option value="subsAsc">訂閱人數少到多</option><option value="subsDesc">訂閱人數多到少</option>
+      <option value="watchAsc">我看過次數少到多</option><option value="watchDesc">我看過次數多到少</option>
+      <option value="oldSub">最早訂閱的在前</option><option value="stale">最久沒更新的在前</option>
+    </select>
+    <select id="flt" aria-label="篩選">
+      <option value="">全部頻道</option><option value="never">沒有觀看紀錄</option><option value="stale">超過一年沒更新</option><option value="sel">已勾選</option>
+    </select>
+  </div>
+  <div id="list"></div>
+</section>
+</main>
+<div class="bar" id="bar" hidden><div><b id="cnt"></b><button id="bAll">全選目前清單</button><button id="bNone">清除</button><button id="bMove">改分類</button><button class="dan" id="bDel">退訂</button></div></div>
+
+<dialog id="dSet">
+  <h2>設定</h2>
+  <label>Google OAuth 用戶端 ID<input id="cid" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" autocapitalize="off"></label>
+  <p class="mute">你要填到 Google 的「已授權的 JavaScript 來源」是：<br><code id="org"></code></p>
+  <details><summary>怎麼取得用戶端 ID</summary><ol>
+    <li>把這個檔案放到一個 https 網址（例如 GitHub Pages）。直接開啟手機裡的檔案，Google 不允許登入。</li>
+    <li>開啟 <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>，建立一個專案。</li>
+    <li>在「API 程式庫」搜尋 YouTube Data API v3，按「啟用」。</li>
+    <li>設定 OAuth 同意畫面：對象選「外部」，再把自己的 Gmail 加進「測試使用者」。</li>
+    <li>建立憑證，選「OAuth 用戶端 ID」，類型選「網頁應用程式」。</li>
+    <li>在「已授權的 JavaScript 來源」貼上面那個網址，建立後把用戶端 ID 貼回這裡。</li>
+  </ol></details>
+  <p><label>新增自訂分類<input id="newCat" placeholder="例如：半導體"></label></p>
+  <div class="row"><button class="pri" id="bSave">儲存</button><button id="bClose">關閉</button><button id="bWipe">清除本機資料</button></div>
+  <p class="mute">資料只存在這個瀏覽器。登入權杖不會儲存。</p>
+</dialog>
+<dialog id="dDel"><h2 id="delT"></h2><p id="delP"></p><div id="delL" class="mute" style="max-height:35vh;overflow:auto"></div><p class="row"><button class="dan" id="bGo">確認退訂</button><button id="bNo">取消</button></p></dialog>
+<dialog id="dMove"><h2>移到哪個分類？</h2><div class="row"><select id="mvSel" aria-label="分類"></select><button class="pri" id="bMv">套用</button><button id="bMvNo">取消</button></div></dialog>
+<input type="file" id="fCsv" accept=".csv,text/csv,text/plain" hidden>
+<input type="file" id="fHist" accept=".json,.html,application/json,text/html" hidden>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('ysm_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ysm_'+k,JSON.stringify(v))}catch{}}};
+const RULES=[
+['音樂',/music|song|\bmv\b|band|piano|guitar|lofi|音樂|音乐|歌手|歌曲|鋼琴|钢琴|吉他|樂團/gi,/Music|music|Jazz|Hip_hop|Reggae/],
+['遊戲',/gaming|gamer|gameplay|minecraft|nintendo|playstation|esports|遊戲|游戏|電玩|電競|实况|實況/gi,/game|Game/],
+['科技',/tech|software|coding|programming|developer|\bai\b|\bit\b|network|linux|3c|科技|程式|编程|軟體|软件|人工智慧|人工智能|開箱|手機|電腦|网络|網路/gi,/Technology/],
+['財經商業',/financ|invest|stock|business|econom|startup|marketing|財經|财经|投資|投资|股票|理財|理财|商業|商业|經濟|经济|創業|创业/gi,/Business/],
+['新聞時事',/news|politic|新聞|新闻|時事|时事|政治|國際局勢|記者/gi,/Politics|Military/],
+['知識教育',/education|learn|science|history|lecture|course|tutorial|english|教學|教学|學習|学习|知識|知识|科學|科学|歷史|历史|英文|英語|日文|課程|讀書|说书|說書/gi,/Knowledge/],
+['美食',/food|cook|recipe|kitchen|baking|美食|料理|食譜|食谱|烹飪|廚房|烘焙|吃播/gi,/Food/],
+['旅遊',/travel|trip|tour|旅遊|旅游|旅行|自由行|背包客|露營/gi,/Tourism/],
+['運動健康',/fitness|workout|yoga|sport|basketball|baseball|football|health|運動|运动|健身|瑜珈|籃球|棒球|足球|健康|醫師|医生/gi,/Sport|sport|fitness|Health|ball|Golf|Tennis|Boxing|Wrestling/],
+['汽機車',/\bcars?\b|auto|motor|汽車|汽车|機車|摩托|試駕|车评/gi,/Vehicle/],
+['影視娛樂',/movie|film|drama|comedy|entertainment|anime|variety|電影|电影|影評|戲劇|綜藝|综艺|搞笑|娛樂|娱乐|動漫|动漫|動畫/gi,/Entertainment|Movie|Film|Humou?r|Television|Performing/],
+['生活風格',/vlog|lifestyle|beauty|fashion|makeup|\bdiy\b|\bpets?\b|生活|日常|美妝|美妆|時尚|穿搭|寵物|宠物|親子|居家/gi,/Lifestyle|Fashion|Hobby|Pet|attractiveness/]
+];
+const OTHER='未分類';
+let chans=store.get('chans',[]),over=store.get('over',{}),custom=store.get('custom',[]),demo=false,cat='',sel=new Set(),token='',tokExp=0,busy=false;
+const cats=()=>[...new Set([...RULES.map(r=>r[0]),...custom,OTHER])];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function msg(t,err){$('msg').textContent=t;$('msg').hidden=!t;$('msg').className=err?'err':'';}
+function save(){if(!demo){store.set('chans',chans);store.set('over',over)}}
+function guess(c){let best=OTHER,top=0;for(const[n,re,tp]of RULES){const s=Math.min((c.title.match(re)||[]).length,2)*4+Math.min(((c.desc||'').match(re)||[]).length,3)+((c.topics||[]).some(t=>tp.test(t))?2:0);if(s>top){top=s;best=n}}return best}
+const catOf=c=>over[c.id]||c.auto||OTHER;
+const fmt=n=>n==null?'未提供':n>=1e8?(n/1e8).toFixed(1)+' 億':n>=1e4?(n/1e4).toFixed(1)+' 萬':n.toLocaleString();
+const day=s=>s?s.slice(0,10):'';
+const stale=c=>c.last&&Date.now()-Date.parse(c.last)>365*864e5;
+function el(t,p={},...k){const e=document.createElement(t);Object.assign(e,p);e.append(...k);return e}
+function view(){
+  const q=$('q').value.trim().toLowerCase(),f=$('flt').value;
+  const v=chans.filter(c=>(!cat||catOf(c)===cat)&&(!q||(c.title+' '+(c.desc||'')).toLowerCase().includes(q))&&(!f||(f==='never'&&c.watch===0)||(f==='stale'&&stale(c))||(f==='sel'&&sel.has(c.id))));
+  const num=(k,d)=>(a,b)=>a[k]==null?(b[k]==null?0:1):b[k]==null?-1:(a[k]-b[k])*d;
+  const dt=k=>(a,b)=>(a[k]||'9')<(b[k]||'9')?-1:(a[k]||'9')>(b[k]||'9')?1:0;
+  return v.sort({name:(a,b)=>a.title.localeCompare(b.title,'zh-Hant'),subsAsc:num('subs',1),subsDesc:num('subs',-1),watchAsc:num('watch',1),watchDesc:num('watch',-1),oldSub:dt('since'),stale:dt('last')}[$('sort').value]);
+}
+function render(){
+  $('app').hidden=!chans.length;
+  $('stat').textContent=(demo?'示範資料，':'')+`共 ${chans.length} 個頻道`;
+  const n={};chans.forEach(c=>n[catOf(c)]=(n[catOf(c)]||0)+1);
+  if(cat&&!n[cat])cat='';
+  $('chips').replaceChildren(...['',...cats().filter(x=>n[x]).sort((a,b)=>n[b]-n[a])].map(x=>{const b=el('button',{textContent:x?`${x} ${n[x]}`:`全部 ${chans.length}`,onclick(){cat=x;render()}});b.setAttribute('aria-pressed',cat===x);return b}));
+  const v=view();
+  $('list').replaceChildren(...(v.length?v.map(card):[el('p',{className:'mute',textContent:$('flt').value==='never'&&!chans.some(c=>c.watch!=null)?'請先按「匯入觀看紀錄」。':$('flt').value==='stale'&&!chans.some(c=>c.last)?'請先按「查最後更新日」。':'沒有符合的頻道。'})]));
+  bar();
+}
+function card(c){
+  const cb=el('input',{type:'checkbox',checked:sel.has(c.id)});cb.setAttribute('aria-label','選取 '+c.title);
+  const initial=()=>el('div',{className:'av',textContent:[...c.title][0]||'?'});
+  let av=initial();
+  if(c.thumb){av=el('img',{className:'av',src:c.thumb,alt:'',loading:'lazy',referrerPolicy:'no-referrer'});av.onerror=()=>av.replaceWith(initial())}
+  const s=el('select');s.setAttribute('aria-label','分類');cats().forEach(x=>s.append(new Option(x,x,false,x===catOf(c))));
+  s.onchange=()=>{over[c.id]=s.value;save();render()};
+  const info=[`訂閱人數 ${fmt(c.subs)}`];
+  if(c.watch!=null)info.push(`我看過 ${c.watch} 次`+(c.seen?`，最近 ${day(c.seen)}`:''));
+  if(c.since)info.push(`訂閱於 ${day(c.since)}`);
+  if(c.last)info.push(`最後更新 ${day(c.last)}`);
+  const d=el('div',{className:'ch'+(sel.has(c.id)?' on':'')},cb,av,el('div',{},el('a',{className:'nm',textContent:c.title,href:'https://www.youtube.com/channel/'+encodeURIComponent(c.id),target:'_blank',rel:'noopener'}),el('div',{className:'mute',textContent:info.join(' · ')}),s));
+  cb.onchange=()=>{cb.checked?sel.add(c.id):sel.delete(c.id);d.classList.toggle('on',cb.checked);bar()};
+  return d;
+}
+function bar(){$('bar').hidden=!chans.length;$('cnt').textContent=`已選 ${sel.size}`;for(const b of['bDel','bMove','bNone'])$(b).disabled=busy||!sel.size;$('bAll').disabled=busy;for(const b of['bLogin','bLast','bCsv','bHist','bDemo','bWipe'])$(b).disabled=busy}
+async function work(fn){if(busy)return;busy=true;bar();try{await fn()}catch(e){msg(e.message||String(e),true)}finally{busy=false;render();bar()}}
+
+/* Google 登入 */
+let gis;
+function loadGis(){return gis||=new Promise((ok,no)=>{const s=el('script',{src:'https://accounts.google.com/gsi/client',onload:ok,onerror(){gis=null;no(Error('無法載入 Google 登入元件，請檢查網路或廣告阻擋器。'))}});document.head.append(s)})}
+async function auth(){
+  if(token&&Date.now()<tokExp)return;
+  const id=store.get('cid','');
+  if(!/^https?:$/.test(location.protocol))throw Error('目前是直接開啟檔案，Google 不允許這樣登入。請先把檔案放到 https 網址，或改用「匯入訂閱 CSV」。');
+  if(!id){$('dSet').showModal();throw Error('請先在設定填入 Google OAuth 用戶端 ID。')}
+  await loadGis();
+  await new Promise((ok,no)=>google.accounts.oauth2.initTokenClient({client_id:id,scope:'https://www.googleapis.com/auth/youtube',
+    callback(r){if(r.error||!r.access_token)return no(Error('登入失敗：'+(r.error_description||r.error||'未取得授權')));if(!google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/youtube'))return no(Error('沒有勾選 YouTube 權限，請重新登入並勾選。'));token=r.access_token;tokExp=Date.now()+(r.expires_in-60)*1000;ok()},
+    error_callback(e){no(Error(e.type==='popup_failed_to_open'?'登入視窗被瀏覽器擋住了，請允許彈出視窗後再按一次。':'登入視窗已關閉，尚未登入。'))}}).requestAccessToken());
+}
+async function api(path,params,method='GET'){
+  const r=await fetch(`https://www.googleapis.com/youtube/v3/${path}?${new URLSearchParams(params)}`,{method,headers:{Authorization:'Bearer '+token}});
+  if(r.status===204)return null;
+  const j=await r.json().catch(()=>({}));
+  if(r.ok)return j;
+  const why=j.error?.errors?.[0]?.reason||'';const e=Error(j.error?.message?.replace(/<[^>]+>/g,'')||'YouTube 回應錯誤 '+r.status);e.why=why;e.status=r.status;
+  if(why==='quotaExceeded'||why==='dailyLimitExceeded'){e.quota=true;e.message='今天的 API 額度用完了，太平洋時間午夜後會重置，剩下的明天再繼續。'}
+  if(r.status===401){token='';e.message='登入已過期，請重新登入後再試。'}
+  throw e;
+}
+async function loadAll(){
+  await auth();msg('正在讀取訂閱清單…');
+  const old=new Map((demo?[]:chans).map(c=>[c.id,c])),out=new Map();let page='';
+  do{const p={part:'snippet',mine:'true',maxResults:50};if(page)p.pageToken=page;const j=await api('subscriptions',p);
+    for(const i of j.items||[]){const id=i.snippet.resourceId.channelId,o=old.get(id)||{};out.set(id,{id,sub:i.id,title:i.snippet.title,desc:i.snippet.description||'',thumb:i.snippet.thumbnails?.default?.url||'',since:i.snippet.publishedAt,watch:o.watch,seen:o.seen,last:o.last})}
+    page=j.nextPageToken;msg(`已讀取 ${out.size} 個頻道…`)}while(page);
+  const ids=[...out.keys()];
+  for(let k=0;k<ids.length;k+=50){const j=await api('channels',{part:'snippet,statistics,topicDetails,contentDetails',id:ids.slice(k,k+50).join(','),maxResults:50});
+    for(const i of j.items||[]){const c=out.get(i.id);if(!c)continue;c.desc=(i.snippet.description||c.desc).slice(0,400);c.subs=i.statistics?.hiddenSubscriberCount||i.statistics?.subscriberCount==null?null:+i.statistics.subscriberCount;c.topics=i.topicDetails?.topicCategories||[];c.up=i.contentDetails?.relatedPlaylists?.uploads}}
+  out.forEach(c=>c.auto=guess(c));
+  if(demo){demo=false;over=store.get('over',{})}
+  chans=[...out.values()];sel.clear();save();msg(`載入完成，共 ${chans.length} 個頻道。`);
+}
+async function lastDates(){
+  if(demo)return msg('示範資料已經有最後更新日。');
+  if(!chans.some(c=>c.up))throw Error('這個功能需要先登入 Google 並載入。');
+  await auth();const todo=chans.filter(c=>c.up&&!c.last);let n=0;
+  try{for(let k=0;k<todo.length;k+=5){await Promise.all(todo.slice(k,k+5).map(async c=>{try{const j=await api('playlistItems',{part:'contentDetails',playlistId:c.up,maxResults:1});c.last=j.items?.[0]?.contentDetails?.videoPublishedAt||''}catch(e){if(e.quota||e.status===401)throw e}n++}));msg(`查詢最後更新日 ${n} / ${todo.length}`)}}finally{save()}
+  msg('最後更新日查詢完成。可以用「超過一年沒更新」篩選。');
+}
+async function unsub(){
+  const list=chans.filter(c=>sel.has(c.id));
+  if(demo){chans=chans.filter(c=>!sel.has(c.id));sel.clear();return msg(`示範：已移除 ${list.length} 個頻道，你的帳號沒有變動。`)}
+  await auth();let ok=0,bad=0,stop='';
+  for(const c of list){msg(`退訂中 ${ok+bad+1} / ${list.length}：${c.title}`);
+    try{await api('subscriptions',{id:c.sub},'DELETE')}catch(e){if(e.why!=='subscriptionNotFound'){bad++;if(e.quota||e.status===401||e.status===403){stop=e.message;break}continue}}
+    ok++;chans=chans.filter(x=>x!==c);sel.delete(c.id);save();await sleep(120)}
+  msg(`已退訂 ${ok} 個。`+(stop?stop+' 沒處理完的仍保持勾選。':bad?`有 ${bad} 個失敗，仍保持勾選，可以再試一次。`:''),!!(stop||bad));
+}
+/* 檔案 */
+function parseCsv(t){const rows=[];let r=[],f='',q=false;t=t.replace(/^\uFEFF/,'');for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'){r.push(f.replace(/\r$/,''));rows.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f.replace(/\r$/,''));rows.push(r)}return rows}
+async function impCsv(file){
+  const old=new Map((demo?[]:chans).map(c=>[c.id,c])),out=new Map();
+  for(const r of parseCsv(await file.text())){const id=(r[0]||'').trim();if(!/^UC[\w-]{22}$/.test(id))continue;out.set(id,{...(old.get(id)||{}),id,title:(r[2]||id).trim()})}
+  if(!out.size)throw Error('這個檔案裡找不到訂閱頻道。請選 Google Takeout 的訂閱 CSV 檔。');
+  if(demo){demo=false;over=store.get('over',{})}
+  chans=[...out.values()];chans.forEach(c=>c.auto=guess(c));sel.clear();save();msg(`已匯入 ${chans.length} 個頻道。CSV 只有名稱，分類會比較粗略，也沒有訂閱人數。`);
+}
+async function impHist(file){
+  const t=await file.text(),n=new Map(),seen=new Map();
+  const add=(id,time)=>{n.set(id,(n.get(id)||0)+1);if(time&&time>(seen.get(id)||''))seen.set(id,time)};
+  let j=null;try{j=JSON.parse(t)}catch{}
+  if(Array.isArray(j))for(const x of j){const m=/channel\/(UC[\w-]{22})/.exec(x.subtitles?.[0]?.url||'');if(m)add(m[1],x.time)}
+  else for(const m of t.matchAll(/channel\/(UC[\w-]{22})/g))add(m[1]);
+  if(!n.size)throw Error('這個檔案裡找不到觀看紀錄。請選 Google Takeout 的 watch-history 檔。');
+  chans.forEach(c=>{c.watch=n.get(c.id)||0;c.seen=seen.get(c.id)||''});$('sort').value='watchAsc';save();
+  msg(`觀看紀錄已匯入。有 ${chans.filter(c=>!c.watch).length} 個訂閱頻道在紀錄裡沒有看過。`);
+}
+function exportCsv(){
+  const e=s=>{s=String(s??'');if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+  const rows=[['Channel Id','Channel Url','Channel Title','分類','訂閱人數','我看過次數','訂閱日期','最後更新'],...chans.map(c=>[c.id,'https://www.youtube.com/channel/'+c.id,c.title,catOf(c),c.subs,c.watch,day(c.since),day(c.last)])];
+  const a=el('a',{href:URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(e).join(',')).join('\r\n')],{type:'text/csv'})),download:'youtube-subscriptions.csv'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+function loadDemo(){
+  demo=true;over={};sel.clear();
+  chans=[['晨光鋼琴','每天一首鋼琴音樂',82000,41,'2025-12-01'],['像素遊戲室','獨立遊戲實況',1250000,0,'2024-03-10'],['網路工程筆記','網路與程式教學',36000,88,'2026-12-20'],['小資理財日記','投資股票入門',410000,3,'2026-12-18'],['巷口料理','家常食譜與美食',670000,12,'2026-12-22'],['慢慢旅行','日本自由行旅遊',95000,0,'2023-08-02'],['每日國際新聞','新聞時事整理',2300000,1,'2026-12-24'],['老車庫','汽車維修與試駕',18000,0,'2022-05-11'],['Morning Vlog','日常生活',5400,2,'2025-06-15']]
+  .map((x,i)=>({id:'demo'+i,title:x[0],desc:x[1],subs:x[2],watch:x[3],last:x[4],since:`20${15+i}-04-0${i+1}`}));
+  chans.forEach(c=>c.auto=guess(c));msg('這是示範資料，可以放心勾選和退訂。');render();
+}
+/* 事件 */
+$('bLogin').onclick=()=>work(loadAll);$('bLast').onclick=()=>work(lastDates);$('bDemo').onclick=loadDemo;$('bExp').onclick=exportCsv;
+$('bCsv').onclick=()=>$('fCsv').click();$('bHist').onclick=()=>$('fHist').click();
+$('fCsv').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)work(()=>impCsv(f))};
+$('fHist').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)work(()=>impHist(f))};
+let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(render,180)};$('sort').onchange=$('flt').onchange=render;
+$('bAll').onclick=()=>{view().forEach(c=>sel.add(c.id));render()};$('bNone').onclick=()=>{sel.clear();render()};
+$('bMove').onclick=()=>{$('mvSel').replaceChildren(...cats().map(x=>new Option(x,x)));$('dMove').showModal()};
+$('bMvNo').onclick=()=>$('dMove').close();
+$('bMv').onclick=()=>{sel.forEach(id=>over[id]=$('mvSel').value);sel.clear();save();$('dMove').close();render()};
+$('bDel').onclick=()=>{
+  const l=chans.filter(c=>sel.has(c.id)),can=demo||l.every(c=>c.sub);
+  $('delT').textContent=can?`確定退訂 ${l.length} 個頻道？`:'需要先登入 Google';
+  $('delP').textContent=can?(l.length>190?'一天的額度大約只能退訂 200 個，超過的會保持勾選，明天再繼續。':'退訂後不能一鍵復原，要自己重新訂閱。建議先匯出備份。'):'勾選的頻道來自 CSV。請登入 Google 載入後再批次退訂，或點頻道名稱到 YouTube 自己退訂。';
+  $('bGo').hidden=!can;$('delL').replaceChildren(...l.map(c=>el('div',{textContent:c.title})));$('dDel').showModal()};
+$('bNo').onclick=()=>$('dDel').close();$('bGo').onclick=()=>{$('dDel').close();work(unsub)};
+$('bSet').onclick=()=>{$('cid').value=store.get('cid','');$('org').textContent=/^http/.test(location.protocol)?location.origin:'（請先把檔案放到 https 網址）';$('dSet').showModal()};
+$('bClose').onclick=()=>$('dSet').close();
+$('bSave').onclick=()=>{store.set('cid',$('cid').value.trim());const n=$('newCat').value.trim();if(n&&!cats().includes(n)){custom.push(n);store.set('custom',custom)}$('newCat').value='';$('dSet').close();if(store.get('cid',''))loadGis().catch(()=>{});msg('設定已儲存。');render()};
+$('bWipe').onclick=()=>{if(confirm('清除這個瀏覽器裡的頻道資料、分類和設定？不會影響你的 YouTube 訂閱。')){for(const k of['chans','over','custom','cid'])try{localStorage.removeItem('ysm_'+k)}catch{}location.reload()}};
+if(store.get('cid','')&&/^http/.test(location.protocol))loadGis().catch(()=>{});
+render();
+</script>
+</body>
+</html>
