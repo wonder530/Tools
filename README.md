@@ -7,6 +7,7 @@
 - [掃描 QR Code](https://wonder530.github.io/Tools/qr/)：用相機或照片掃描，一鍵複製內容
 - [圖片浮水印](https://wonder530.github.io/Tools/watermark/)：幫圖片加上文字浮水印，支援 HEIC／HEIF 轉 JPG
 - [訂閱整理](https://wonder530.github.io/Tools/yt-sub/)：分類、篩選並批次退訂 YouTube 頻道
+- [碰碰車計分](https://wonder530.github.io/Tools/car-battle/)：用相機追蹤兩台玩具車，車頭撞到對方就得分的限時比賽
 
 設定與紀錄只存在使用者的瀏覽器。
 
