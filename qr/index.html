@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <!-- 只允許連線到本站，擋下對外部網站的連線 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
-<meta name="version" content="4">
+<meta name="version" content="5">
 <script src="../version.js" defer></script>
 <script src="../fit.js"></script>
 <title>掃描 QR Code</title>
@@ -68,7 +68,7 @@ dialog::backdrop{background:#0008}
 <dialog id="dHist"><div class="top"><h2>掃描紀錄</h2><button id="bClear">全部清除</button><button id="bClose">關閉</button></div><div id="list"></div></dialog>
 
 <script src="jsQR.js"></script>
-<script src="../heic/heic.js"></script>
+<script src="../image.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -159,13 +159,13 @@ $('file').onchange=async e=>{
   stop();idle('相機已暫停。');$('res').hidden=true;$('res').style.display='none';$('hint').hidden=false;$('hint').textContent='辨識中…';
   const now=run,live=()=>my===pickNo&&now===run;
   try{
-    const o=await openImage(f,()=>{if(live())$('hint').textContent='HEIF 轉檔中，請稍候…'});
+    const o=await openImage(f);
     if(!live())return;
     let r=await byDet(o.src);
     for(const m of [1000,1800,600]){if(r)break;paint(o.src,o.w,o.h,m);r=byJs()}
     if(!live())return;
     if(r)show(r,true);else $('hint').textContent='這張圖片找不到 QR Code，可以先裁切放大再試。';
-  }catch{if(live())$('hint').textContent='無法讀取這張圖片，檔案可能損壞或太大。'}
+  }catch(err){if(live())$('hint').textContent=err.heif?'HEIF 照片請先轉成 JPG 再選一次。':'無法讀取這張圖片，檔案可能損壞或太大。'}
 };
 
 function hist(){

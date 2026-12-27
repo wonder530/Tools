@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <!-- 只允許連線到本站，擋下對外部網站的連線 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
-<meta name="version" content="4">
+<meta name="version" content="5">
 <script src="../version.js" defer></script>
 <script src="../fit.js"></script>
 <title>圖片浮水印</title>
@@ -97,7 +97,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc);touch-
     </div>
 
     <div class="pane on" id="pText" role="tabpanel">
-      <textarea id="txt" aria-label="浮水印文字" placeholder="輸入浮水印文字，可換行。留空就只轉檔、不加浮水印"></textarea>
+      <textarea id="txt" aria-label="浮水印文字" placeholder="輸入浮水印文字，可換行"></textarea>
     </div>
 
     <div class="pane" id="pOp" role="tabpanel">
@@ -145,7 +145,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc);touch-
   <button class="btn" id="close">關閉</button>
 </div>
 
-<script src="../heic/heic.js"></script>
+<script src="../image.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -228,14 +228,14 @@ $('file').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   const my=++pickNo,old=$('info').textContent;$('save').disabled=true;
   try{
-    const o=await openImage(f,()=>{if(my===pickNo)$('info').textContent='HEIF 轉檔中，請稍候…'});
+    const o=await openImage(f);
     if(my!==pickNo)return;
     img=o.src;name=f.name.replace(/\.[^.]+$/,'')||'圖片';isPng=/png/i.test(f.type);
-    $('info').textContent=f.name+'・'+o.w+'×'+o.h+(o.heif?'・將存成 JPG':'')+(Math.max(o.w,o.h)>MAX?'・輸出長邊 '+MAX:'');
+    $('info').textContent=f.name+'・'+o.w+'×'+o.h+(Math.max(o.w,o.h)>MAX?'・輸出長邊 '+MAX:'');
     update();
   }catch(err){
     if(my!==pickNo)return;
-    $('info').textContent=old;toast('無法讀取這張圖片，檔案可能損壞或太大');
+    $('info').textContent=old;if(!err.heif)toast('無法讀取這張圖片，檔案可能損壞或太大');
   }
   $('save').disabled=false;
 });

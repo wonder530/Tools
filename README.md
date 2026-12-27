@@ -5,7 +5,7 @@
 **[工具目錄](https://wonder530.github.io/Tools/)**
 
 - [掃描 QR Code](https://wonder530.github.io/Tools/qr/)：用相機或照片掃描，一鍵複製內容
-- [圖片浮水印](https://wonder530.github.io/Tools/watermark/)：幫圖片加上文字浮水印，支援 HEIC／HEIF 轉 JPG
+- [圖片浮水印](https://wonder530.github.io/Tools/watermark/)：幫圖片加上文字浮水印（HEIF 照片請先轉成 JPG）
 - [訂閱整理](https://wonder530.github.io/Tools/yt-sub/)：分類、篩選並批次退訂 YouTube 頻道
 - [碰碰車對戰](https://wonder530.github.io/Tools/car-battle/)：用相機追蹤兩台會動的玩具車，撞到對方就扣血或得分的限時比賽
 
@@ -17,7 +17,7 @@
 
 ## 授權與免責
 
-- 第三方元件、授權全文與 HEVC 專利說明：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+- 第三方元件與授權全文：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 - 這是個人自用的非商業專案，依「現狀」提供，不作任何明示或默示的保證。在法律允許的範圍內，作者不對使用結果、資料遺失或任何損害負責。
 - 除第三方元件外，本專案沒有授予他人重製、修改或散布的授權。
 - 請只處理你有權使用的圖片與資料；浮水印只能降低被盜用的機會，不能保證防止盜用。
