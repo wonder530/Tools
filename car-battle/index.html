@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <title>碰碰車對戰</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="version" content="6">
+<meta name="version" content="7">
 <script src="../version.js" defer></script>
 <script src="../fit.js"></script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -53,7 +53,7 @@ select{font:16px inherit;font-family:inherit;min-height:44px;border:2px solid va
 input[type=checkbox]{width:24px;height:24px;accent-color:var(--ink)}
 ul{list-style:none;margin:0;padding:0;display:flex;gap:8px;overflow-x:auto}
 li{flex:none;width:136px;background:#fff;border-radius:4px;overflow:hidden;font-size:14px}
-li.n{opacity:.6}li img{display:block;width:100%;height:84px;object-fit:cover}
+li.n{opacity:.6}li img{display:block;width:100%;height:84px;object-fit:cover}li .pic{position:relative;border:0;padding:0;min-height:84px;display:block;overflow:hidden}li .pic::after{content:'放大';position:absolute;right:4px;bottom:4px;padding:1px 7px;border-radius:9px;background:#17120cc0;color:#fff;font-size:12px;line-height:1.5}
 li div{padding:4px 8px;font-weight:700}li button{min-height:44px;width:100%;border:0;border-top:1px solid #0003;border-radius:0;font-size:14px;padding:0}
 @media(orientation:landscape) and (max-height:560px){
 #app{grid-template:minmax(0,1fr) auto minmax(0,1fr)/96px minmax(0,1fr) 250px;grid-template-areas:"a s p" "t s p" "b s p"}
@@ -77,6 +77,14 @@ li div{padding:4px 8px;font-weight:700}li button{min-height:44px;width:100%;bord
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* 開啟相機中：馬上離開示範畫面 */
 .live[data-p=open] :is(.team,#time){display:none!important}.live[data-p=open] #panel{background:none;bottom:auto;top:50%;transform:translateY(-50%);text-align:center;color:#fff}.live[data-p=open] .row{justify-content:center}.live[data-p=open] button{color:#fff;border-color:#fff7}
+/* 放大看撞擊瞬間 */
+#view{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:#17120c;color:#fff}
+#view[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#vt{margin:0;padding:max(8px,env(safe-area-inset-top)) 16px 8px;font-weight:700;text-align:center}
+#vf{position:relative;overflow:hidden;display:grid;place-items:center;border:0;border-radius:0;padding:0;min-height:0;min-width:0}
+#vi{position:absolute;transition:transform .2s;transform-origin:0 0;max-width:none}
+#view .row{justify-content:center;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:6px}
+#view .row button{color:#fff;border-color:#fff7;padding:0 12px}#view button:disabled{opacity:.35}
 #ver{position:absolute;left:10px;top:max(8px,env(safe-area-inset-top));font-size:12px;color:#fff;opacity:.75;text-shadow:0 0 3px #000,0 1px 4px #000;pointer-events:none}
 </style></head><body>
 <div id="app">
@@ -110,6 +118,8 @@ li div{padding:4px 8px;font-weight:700}li button{min-height:44px;width:100%;bord
    </div></div></details>
  </div></div>
 </div>
+<dialog id="view" aria-labelledby="vt"><p id="vt"></p><button id="vf" aria-label="切換放大倍率"><img id="vi" alt="撞擊瞬間"></button>
+ <div class="row"><button id="vp">上一張</button><button id="vn">下一張</button><button id="vz"></button><button id="vu"></button><button id="vx">關閉</button></div></dialog>
 <input type="file" id="file" accept="video/*" hidden>
 <video id="vid" playsinline muted hidden></video>
 <script src="sprites.js"></script><script src="tracker.js"></script><script src="sim.js"></script>
@@ -146,7 +156,7 @@ function teams() { // 隊名、隊色跟著車子顏色走
   team.forEach((t, k) => { $('n' + k).textContent = t.name; const e = $(k ? 'tb' : 'ta'); e.style.setProperty('--c', t.bg); e.style.setProperty('--i', t.ink); });
 }
 function showVal() { val.forEach((v, k) => { $('s' + k).textContent = v; $('h' + k).hidden = mode !== 'hp'; const [u, i] = $('h' + k).children, q = Math.max(0, Math.min(1, v / 100)); u.style.transform = i.style.transform = `scaleX(${q})`; i.className = q <= .25 ? 'low' : q <= .5 ? 'mid' : ''; }); }
-const zero = () => { val = mode === 'hp' ? [100, 100] : [0, 0]; events = []; pops = []; trail = [[], []]; overAt = 0; ref.reset(); border.reset(); showVal(); };
+const zero = () => { events.forEach(e => e.big && URL.revokeObjectURL(e.big)); if ($('view').open) $('view').close(); val = mode === 'hp' ? [100, 100] : [0, 0]; events = []; pops = []; trail = [[], []]; overAt = 0; ref.reset(); border.reset(); showVal(); };
 const clock = () => { const s = Math.max(0, Math.ceil(left / 1000)); $('clock').textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; $('clock').classList.toggle('low', phase === 'run' && s <= 10); };
 function flash(t, bg, ink, ms = 1200) { const f = $('flash'); f.textContent = t; f.style.background = bg; f.style.color = ink; f.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => f.classList.remove('on'), ms); }
 
@@ -159,7 +169,7 @@ const TXT = {
   demo: ['手機對著地板，撞到對方就扣血', '上面是示範畫面。手機架好後按「開啟相機」，畫面裡會動的東西就是車，什麼顏色都可以。', ['cam', 'file']],
   open: ['正在開啟相機…', '第一次使用時，請按「允許」。', ['exit']],
   ready: ['', '', ['start', 'find', 'exit']], count: ['', '', []], run: ['', '', ['pause']],
-  pause: ['暫停中', '誤判可以在下面取消。', ['resume', 'end', 'exit']], over: ['', '', ['again', 'exit']]
+  pause: ['暫停中', '點圖片可以放大看，誤判可以取消。', ['resume', 'end', 'exit']], over: ['', '', ['again', 'exit']]
 };
 function setPhase(p) {
   phase = p; const [m, s, a] = TXT[p]; app.classList.toggle('live', src !== 'demo' || p === 'open'); app.dataset.p = p;
@@ -171,7 +181,7 @@ function setPhase(p) {
   if (p === 'ready') { left = dur * 1000; zero(); tr.cars.forEach(c => c.fixed = false); recBlob = null; if (src === 'file') vid.currentTime = 0; readyMsg(); }
   if (rec) try { if (p === 'pause') rec.pause(); else if (p === 'run' && rec.state === 'paused') rec.resume(); } catch {}
   if (src === 'file') { if (p === 'run') vid.play(); else vid.pause(); }
-  if (p === 'over') { verdict(); stopRec(); if (src !== 'demo' && tr?.low > .5) $('sub').textContent = '這場鏡頭太低，前車會擋住後車。架高一點往下拍，判定會準很多。'; }
+  if (p === 'over') { verdict(); stopRec(); if (src !== 'demo' && tr?.low > .5) $('sub').hidden = false, $('sub').textContent = '這場鏡頭太低，前車會擋住後車。架高一點往下拍，判定會準很多。'; else if (events.length) { $('sub').textContent = '點圖片可以放大看，誤判可以取消。'; $('sub').hidden = false; } }
   clock(); drawLog();
 }
 function readyMsg() {
@@ -180,15 +190,29 @@ function readyMsg() {
 }
 function verdict() { $('msg').textContent = val[0] === val[1] ? `平手，${val[0]} 比 ${val[1]}` : `${team[val[0] > val[1] ? 0 : 1].name}獲勝，${Math.max(...val)} 比 ${Math.min(...val)}`; }
 const elapsed = () => src === 'file' ? vid.currentTime * 1000 : dur * 1000 - left;
+const label = e => { const s = e.t / 1000 | 0; return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')} ` + (e.why ? `${team[e.lose].name}${e.why} -${e.cut}` : mode === 'hp' ? `${team[e.lose].name} -${e.cut}` : `${team[e.who].name} +1`); };
+function undo(e) { e.off = !e.off; const q = e.off ? 1 : -1; if (mode === 'hp') val[e.lose] = Math.max(0, Math.min(100, val[e.lose] + q * e.cut)); else if (e.why) val[e.lose] = Math.max(0, val[e.lose] + q * e.cut); else val[e.who] = Math.max(0, val[e.who] - q); showVal(); drawLog(); if (phase === 'over') verdict(); }
 function drawLog() {
   const ul = $('log'); ul.hidden = !events.length || !['pause', 'over'].includes(phase); if (ul.hidden) return;
-  ul.replaceChildren(...events.map(e => {
-    const li = document.createElement('li'), d = document.createElement('div'), i = new Image(), b = document.createElement('button'); if (e.off) li.className = 'n';
-    i.src = e.img; i.alt = '撞擊瞬間'; const s = e.t / 1000 | 0; d.textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')} ` + (e.why ? `${team[e.lose].name}${e.why} -${e.cut}` : mode === 'hp' ? `${team[e.lose].name} -${e.cut}` : `${team[e.who].name} +1`);
-    b.textContent = e.off ? '恢復' : '取消這次'; b.onclick = () => { e.off = !e.off; const q = e.off ? 1 : -1; if (mode === 'hp') val[e.lose] = Math.max(0, Math.min(100, val[e.lose] + q * e.cut)); else if (e.why) val[e.lose] = Math.max(0, val[e.lose] + q * e.cut); else val[e.who] = Math.max(0, val[e.who] - q); showVal(); drawLog(); if (phase === 'over') verdict(); };
-    li.append(i, d, b); return li;
+  ul.replaceChildren(...events.map((e, n) => {
+    const li = document.createElement('li'), d = document.createElement('div'), p = document.createElement('button'), i = new Image(), b = document.createElement('button'); if (e.off) li.className = 'n';
+    i.src = e.img; i.alt = ''; d.textContent = label(e); p.className = 'pic'; p.setAttribute('aria-label', '放大 ' + d.textContent); p.append(i); p.onclick = () => view(n);
+    b.textContent = e.off ? '恢復' : '取消這次'; b.onclick = () => undo(e); li.append(p, d, b); return li;
   }));
 }
+// 放大看：先對準撞擊點放大，點圖片換倍率
+let at = 0, zoom = 1; const ZOOM = [1, 2.5, 5];
+function view(n) { at = n; zoom = 1; const e = events[n]; if (!e.big) { e.big = e.raw.toDataURL('image/jpeg', .85); e.raw = null; } $('vi').src = e.big; if (!$('view').open) $('view').showModal(); drawView(); }
+function drawView() {
+  const e = events[at]; if (!e) return; const f = $('vf'), W = f.clientWidth, H = f.clientHeight, i = $('vi'), k = Math.min(W / e.w, H / e.h), w = e.w * k, h = e.h * k, z = ZOOM[zoom];
+  const put = (p, s, S) => s * z <= S ? (S - s * z) / 2 : Math.max(S - s * z, Math.min(0, S / 2 - p * s * z)); // 撞擊點放中間，但不露出圖片外面
+  i.style.cssText = `left:0;top:0;width:${w}px;height:${h}px;transform:translate(${put(e.x, w, W)}px,${put(e.y, h, H)}px) scale(${z})`;
+  $('vt').textContent = `${label(e)}${e.off ? '（已取消）' : ''}　${events.length - at}／${events.length}`; $('vu').textContent = e.off ? '恢復' : '取消這次'; $('vz').textContent = ['放大', '再放大', '看全部'][zoom];
+  $('vp').disabled = at >= events.length - 1; $('vn').disabled = at <= 0; // 最新的排在最前面
+}
+$('vf').onclick = $('vz').onclick = () => { zoom = (zoom + 1) % 3; drawView(); };
+$('vp').onclick = () => view(at + 1); $('vn').onclick = () => view(at - 1); $('vu').onclick = () => { undo(events[at]); drawView(); }; $('vx').onclick = () => $('view').close();
+addEventListener('resize', () => { if ($('view').open) drawView(); });
 async function full() { // 全螢幕並鎖定方向（iPhone 不支援，改用提示）
   try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch {}
   try { const o = $('ori').value; if (o === 'any') screen.orientation.unlock(); else await screen.orientation.lock(o); } catch {}
@@ -300,9 +324,10 @@ function hurt(r) {
   flash(r.text, r.T.bg, r.T.ink);
   if (src !== 'demo') {
     if (r.why || !hp) say(r.text); else if (val[lose] > 0 && val[lose] <= 25 && val[lose] + cut > 25) say(`${team[lose].name}快沒血了`);
-    const w = Math.round(cv.width * .5), h = w * .64, th = Object.assign(document.createElement('canvas'), { width: 200, height: 128 });
-    th.getContext('2d').drawImage(cv, Math.max(0, Math.min(cv.width - w, r.x * K - w / 2)), Math.max(0, Math.min(cv.height - h, r.y * K - h / 2)), w, h, 0, 0, 200, 128);
-    events.unshift({ who: r.who, lose, why: r.why, cut, t: elapsed(), img: th.toDataURL('image/jpeg', .6) });
+    const shot = (x, y, w, h, W, H) => { const c = Object.assign(document.createElement('canvas'), { width: W, height: H }); c.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, W, H); return c; };
+    const w = Math.round(cv.width * .5), h = w * .64, th = shot(Math.max(0, Math.min(cv.width - w, r.x * K - w / 2)), Math.max(0, Math.min(cv.height - h, r.y * K - h / 2)), w, h, 200, 128);
+    const e = { who: r.who, lose, why: r.why, cut, t: elapsed(), img: th.toDataURL('image/jpeg', .6), w: cv.width, h: cv.height, x: r.x / small.width, y: r.y / small.height }; events.unshift(e);
+    e.raw = shot(0, 0, cv.width, cv.height, cv.width, cv.height); e.raw.toBlob(b => { if (b && !e.big && events.includes(e)) e.big = URL.createObjectURL(b); if (e.big) e.raw = null; }, 'image/jpeg', .85); // 整張原尺寸，放大時用
   }
   if (hp && val[lose] <= 0) { overAt = now + 1600; flash(`${team[lose].name}被擊倒！`, '#d3202e', '#fff', 1600); }
 }
