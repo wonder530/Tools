@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <title>碰碰車對戰</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="version" content="5">
+<meta name="version" content="6">
 <script src="../version.js" defer></script>
 <script src="../fit.js"></script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -75,6 +75,8 @@ li div{padding:4px 8px;font-weight:700}li button{min-height:44px;width:100%;bord
 @media(orientation:landscape) and (max-height:560px){.live[data-p=ready] p{display:none}.live #flash{font-size:20px}}
 @media(orientation:portrait){.live #cv{object-position:50% 50%}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* 開啟相機中：馬上離開示範畫面 */
+.live[data-p=open] :is(.team,#time){display:none!important}.live[data-p=open] #panel{background:none;bottom:auto;top:50%;transform:translateY(-50%);text-align:center;color:#fff}.live[data-p=open] .row{justify-content:center}.live[data-p=open] button{color:#fff;border-color:#fff7}
 #ver{position:absolute;left:10px;top:max(8px,env(safe-area-inset-top));font-size:12px;color:#fff;opacity:.75;text-shadow:0 0 3px #000,0 1px 4px #000;pointer-events:none}
 </style></head><body>
 <div id="app">
@@ -150,19 +152,20 @@ function flash(t, bg, ink, ms = 1200) { const f = $('flash'); f.textContent = t;
 
 // ---------- 流程 ----------
 const ACTS = {
-  cam: ['開啟相機', openCam, 1], file: ['改用錄影檔', () => $('file').click()], start: ['開始比賽', start, 1], find: ['重新找車', () => { tr.reset(); teamKey = ''; }],
+  cam: ['開啟相機', () => { revived = false; openCam(); }, 1], file: ['改用錄影檔', () => $('file').click()], start: ['開始比賽', start, 1], find: ['重新找車', () => { tr.reset(); teamKey = ''; }],
   pause: ['暫停', () => setPhase('pause')], resume: ['繼續', () => { full(); setPhase('run'); }, 1], end: ['結束比賽', finish], again: ['再比一場', () => { full(); setPhase('ready'); }, 1], exit: ['離開', home], lens: ['切換鏡頭', nextLens], save: ['儲存錄影', saveRec]
 };
 const TXT = {
   demo: ['手機對著地板，撞到對方就扣血', '上面是示範畫面。手機架好後按「開啟相機」，畫面裡會動的東西就是車，什麼顏色都可以。', ['cam', 'file']],
+  open: ['正在開啟相機…', '第一次使用時，請按「允許」。', ['exit']],
   ready: ['', '', ['start', 'find', 'exit']], count: ['', '', []], run: ['', '', ['pause']],
   pause: ['暫停中', '誤判可以在下面取消。', ['resume', 'end', 'exit']], over: ['', '', ['again', 'exit']]
 };
 function setPhase(p) {
-  phase = p; const [m, s, a] = TXT[p]; app.classList.toggle('live', src !== 'demo'); app.dataset.p = p;
+  phase = p; const [m, s, a] = TXT[p]; app.classList.toggle('live', src !== 'demo' || p === 'open'); app.dataset.p = p;
   $('msg').textContent = m; $('sub').textContent = s; $('sub').hidden = !s;
   $('acts').replaceChildren(...[...a, ...(p === 'ready' && src === 'cam' && lenses.length > 1 ? ['lens'] : []), ...(p === 'over' && recBlob ? ['save'] : [])].map(k => { const [t, f, go] = ACTS[k], b = document.createElement('button'); b.id = 'b-' + k; b.textContent = t; if (go) b.className = 'go'; b.onclick = () => { wake(); f(); }; return b; }));
-  $('phase').textContent = { demo: '示範', ready: '準備', count: '準備', run: '剩餘', pause: '暫停', over: '結束' }[p];
+  $('phase').textContent = { demo: '示範', open: '準備', ready: '準備', count: '準備', run: '剩餘', pause: '暫停', over: '結束' }[p];
   $('opts').hidden = p !== 'demo' && p !== 'over'; $('more').hidden = !['demo', 'pause', 'over'].includes(p); $('back').hidden = p !== 'demo'; $('panel').hidden = p === 'count';
   $('big').hidden = p !== 'count'; $('big').textContent = ''; $('warn').hidden = true;
   if (p === 'ready') { left = dur * 1000; zero(); tr.cars.forEach(c => c.fixed = false); recBlob = null; if (src === 'file') vid.currentTime = 0; readyMsg(); }
@@ -197,7 +200,7 @@ function startRec() { recBlob = null; if (!$('rec').checked || !stream || !windo
 function stopRec() { const m = rec; rec = null; try { if (m && m.state !== 'inactive') m.stop(); } catch {} }
 function saveRec() { const a = document.createElement('a'), u = URL.createObjectURL(recBlob); a.href = u; a.download = '碰碰車錄影.' + (recBlob.type.includes('mp4') ? 'mp4' : 'webm'); a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 function finish() { setPhase('over'); tone(660, .2); tone(520, .2, 'square', .15, .22); tone(390, .5, 'square', .15, .44); say(val[0] === val[1] ? '時間到，平手' : `${team[val[0] > val[1] ? 0 : 1].name}獲勝`); }
-function home() { stopRec(); recBlob = null; stopSrc(); try { screen.orientation.unlock(); } catch {} if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); src = 'demo'; newDemo(); setPhase('demo'); }
+function home() { job++; busy = false; stopRec(); recBlob = null; stopSrc(); try { screen.orientation.unlock(); } catch {} if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); src = phase = 'demo'; newDemo(); setPhase('demo'); }
 
 // ---------- 來源 ----------
 let res = 512, cost = [0, 0]; // 分析解析度：廣角時車子小，先用高的，手機跑不動再降
@@ -206,18 +209,28 @@ function grab(s) { sg.imageSmoothingQuality = 'medium'; sg.drawImage(s, 0, 0, sm
 function stopSrc() { stream?.getTracks().forEach(t => t.stop()); stream = null; vid.pause(); vid.srcObject = null; if (vid.src) { URL.revokeObjectURL(vid.src); vid.removeAttribute('src'); vid.load(); } try { wl?.release(); } catch {} wl = null; }
 // ---------- 鏡頭 ----------
 // 有些手機把廣角做成 0.5 倍變焦，有些是另一顆鏡頭，兩種都列進來輪流切換
-let lenses = [], lens = 0;
+let lenses = [], lens = 0, job = 0, revived = false; // job：按「離開」後，還沒開完的相機就作廢
+const wait = ms => new Promise(r => setTimeout(r, ms)), fail = name => Object.assign(new Error(name), { name });
+const within = (p, ms) => Promise.race([p, wait(ms).then(() => { throw fail('Timeout'); })]);
 async function useCam(id) {
+  const me = job, ok = await within(navigator.permissions?.query({ name: 'camera' }) ?? Promise.reject(), 500).then(p => p.state === 'granted').catch(() => false);
   stream?.getTracks().forEach(t => t.stop());
-  const st = stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
-  const tk = st.getVideoTracks()[0]; tk.onended = () => { if (stream === st) { home(); $('msg').textContent = '相機中斷了，請重新開啟'; } };
-  vid.srcObject = st; await vid.play(); return tk;
+  const ask = navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+  let st; try { st = await (ok ? within(ask, 6000) : ask); } catch (e) { ask.then(s => s.getTracks().forEach(t => t.stop()), () => {}); throw e; } // 已經允許過卻一直沒回應：放棄這次，重試
+  if (me !== job) { st.getTracks().forEach(t => t.stop()); throw fail('Cancel'); }
+  stream = st; const tk = st.getVideoTracks()[0]; vid.srcObject = st;
+  for (let n = 0; vid.readyState < 2 || !vid.videoWidth; n++) { // 等到真的有畫面才算開好
+    if (me !== job) throw fail('Cancel'); if (tk.readyState === 'ended' || n > 80) throw fail('NoPicture');
+    if (n % 10 === 0) vid.play().catch(() => {}); await wait(50);
+  }
+  tk.onended = () => { if (stream !== st || busy) return; if (phase === 'ready' && !revived) { revived = true; openCam(); } else { home(); $('msg').textContent = '相機中斷了，請重新開啟'; } };
+  return tk;
 }
 const zoomOf = tk => { try { return tk.getCapabilities?.().zoom; } catch {} };
-const setZoom = async (tk, z) => { try { await tk.applyConstraints({ advanced: [{ zoom: z }] }); } catch {} };
+const setZoom = async (tk, z) => { try { await within(tk.applyConstraints({ advanced: [{ zoom: z }] }), 1500); } catch {} };
 async function findLenses(tk) {
   const id = tk.getSettings().deviceId, z = zoomOf(tk), front = /front|user|前/i; let all = [];
-  try { all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId && d.deviceId !== id && !front.test(d.label)); } catch {}
+  try { all = (await within(navigator.mediaDevices.enumerateDevices(), 2000)).filter(d => d.kind === 'videoinput' && d.deviceId && d.deviceId !== id && !front.test(d.label)); } catch {}
   lenses = [{ id }]; if (z && z.min < .95) lenses.unshift({ id, zoom: z.min, wide: true });
   for (const d of all) lenses.push({ id: d.deviceId, wide: /ultra|0[.,]5|超廣角/i.test(d.label) });
 }
@@ -226,27 +239,31 @@ async function goLens(i, tk) {
   const z = zoomOf(t); if (z) await setZoom(t, l.zoom ?? Math.max(z.min, Math.min(1, z.max)));
 }
 async function nextLens() {
-  if (busy) return; busy = true; const old = lens;
-  for (let k = 1; k <= lenses.length; k++) try { await goLens((old + k) % lenses.length); break; } catch {} // 打不開的鏡頭就跳過
-  try { localStorage.setItem('carbattle-lens', JSON.stringify(lenses[lens])); } catch {}
+  if (busy) return; busy = true; const old = lens, me = job;
+  for (let k = 1; k <= lenses.length && me === job; k++) try { await goLens((old + k) % lenses.length); break; } catch {} // 打不開的鏡頭就跳過
+  if (me !== job) return; try { localStorage.setItem('carbattle-lens', JSON.stringify(lenses[lens])); } catch {}
   busy = false; if (src !== 'cam') return; sizeFor(vid.videoWidth, vid.videoHeight); flash(`鏡頭 ${lens + 1}／${lenses.length}`, '#fff', '#17120c', 900);
 }
 async function openCam() {
-  if (busy) return; busy = true; $('msg').textContent = '正在開啟相機…'; const fs = full();
+  if (busy) return; busy = true; const me = ++job; stopSrc(); src = 'demo'; sim = null; $('flash').classList.remove('on'); cv.width = 1280; cv.height = 720; setPhase('open');
   try {
-    if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: 'NotAllowedError' });
-    stopSrc(); const tk = await useCam(); await fs; await findLenses(tk);
-    let i = lenses.findIndex(l => l.wide); try { const o = JSON.parse(localStorage.getItem('carbattle-lens')); const q = lenses.findIndex(l => l.id === o.id && l.zoom === o.zoom); if (q >= 0) i = q; } catch {}
-    try { await goLens(i < 0 ? lenses.findIndex(l => l.id === tk.getSettings().deviceId) : i, tk); } catch { await useCam(); lens = 0; }
-    src = 'cam'; sim = null; res = 512; cost = [0, 0]; sizeFor(vid.videoWidth, vid.videoHeight);
-    try { wl = await navigator.wakeLock.request('screen'); } catch {}
-    setPhase('ready');
+    if (!navigator.mediaDevices?.getUserMedia) throw fail('NotAllowedError');
+    await within(full(), 1500).catch(() => {}); // 先轉好方向再開相機，兩件事同時做容易失敗
+    let own = null; try { own = JSON.parse(localStorage.getItem('carbattle-lens')); } catch {}
+    let tk; for (let n = 0; !tk; n++) try { tk = await useCam(n ? null : own?.id); } catch (e) { if (me !== job || n > 3 || ['NotAllowedError', 'SecurityError', 'NotFoundError', 'Cancel'].includes(e.name)) throw e; await wait(300 + 400 * n); } // 相機偶爾第一次打不開，自動再試
+    src = 'cam'; res = 512; cost = [0, 0]; sizeFor(vid.videoWidth, vid.videoHeight); $('msg').textContent = '正在調整鏡頭…'; $('sub').hidden = true; // 有畫面就先顯示
+    await findLenses(tk); const id = tk.getSettings().deviceId; let i = lenses.findIndex(l => l.id === own?.id && l.zoom === own?.zoom); if (i < 0) i = lenses.findIndex(l => l.wide); if (i < 0) i = lenses.findIndex(l => l.id === id);
+    if (me !== job) throw fail('Cancel');
+    try { await goLens(i, tk); } catch (e) { if (me !== job) throw e; await wait(300); await useCam(id); lens = lenses.findIndex(l => l.id === id); } // 廣角打不開就用原本的
+    if (me !== job) throw fail('Cancel');
+    try { localStorage.setItem('carbattle-lens', JSON.stringify(lenses[lens])); } catch {} // 下次直接開這顆，不用開兩次
+    sizeFor(vid.videoWidth, vid.videoHeight); setPhase('ready');
+    navigator.wakeLock?.request('screen').then(w => { if (me === job) wl = w; else w.release(); }).catch(() => {});
   } catch (e) {
-    if (src !== 'demo') { src = 'demo'; newDemo(); } stopSrc();
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    const no = e.name === 'NotFoundError', use = e.name === 'NotReadableError'; $('msg').textContent = no ? '這台裝置找不到相機' : use ? '相機正被其他程式使用' : '這裡不能使用相機';
-    $('sub').textContent = no ? '請改用手機開啟，或選一段錄影檔來判定。' : use ? '關掉其他用到相機的程式後再試一次。' : '請在瀏覽器的網站設定裡允許相機，再重新整理。若是從 LINE 等 App 裡打開的，請改用 Chrome 或 Safari。';
-  } finally { busy = false; }
+    if (me !== job) return; home();
+    const no = e.name === 'NotFoundError', deny = ['NotAllowedError', 'SecurityError'].includes(e.name); $('msg').textContent = no ? '這台裝置找不到相機' : deny ? '這裡不能使用相機' : '相機打不開';
+    $('sub').textContent = no ? '請改用手機開啟，或選一段錄影檔來判定。' : deny ? '請在瀏覽器的網站設定裡允許相機，再重新整理。若是從 LINE 等 App 裡打開的，請改用 Chrome 或 Safari。' : '關掉其他用到相機的程式後再試一次。';
+  } finally { if (me === job) busy = false; }
 }
 $('file').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; stopSrc(); vid.src = URL.createObjectURL(f);
@@ -257,7 +274,7 @@ $('file').addEventListener('change', async e => {
 });
 vid.addEventListener('ended', () => { if (src === 'file' && phase === 'run') finish(); });
 let imgs = null;
-function newDemo() { if (!imgs) return; sim = new Sim(imgs); sizeFor(640, 640); left = 60000; zero(); }
+function newDemo() { if (!imgs || phase === 'open') return; sim = new Sim(imgs); sizeFor(640, 640); left = 60000; zero(); }
 Promise.all(['w', 'g', 'f'].map(async k => { const i = new Image(); i.src = SPRITES[k]; await i.decode(); return [k, i]; })).then(a => { imgs = Object.fromEntries(a); if (src === 'demo') newDemo(); });
 
 // ---------- 點畫面指定車子 ----------
@@ -320,7 +337,7 @@ function frame(now) {
   else if (vid.readyState < 2 || !vid.videoWidth) return;
   else if (Math.abs(vid.videoWidth / vid.videoHeight - small.width / small.height) > .02) { const on = phase === 'run' || phase === 'count'; sizeFor(vid.videoWidth, vid.videoHeight); if (on) setPhase('pause'); } // 手機轉向
   if (phase === 'run') { if (src === 'file') left = Math.max(0, (vid.duration - vid.currentTime) * 1000); else left -= dt; }
-  clock(); g.drawImage(s, 0, 0, cv.width, cv.height);
+  clock(); g.drawImage(s, 0, 0, cv.width, cv.height); if (phase === 'open') return;
   if (phase !== 'over') {
     const t0 = performance.now(), touch = tr.track(grab(s), src === 'file' && phase === 'run' ? 1e7 + vid.currentTime * 1000 : now); teams();
     if (phase === 'ready' && res > 384 && ++cost[1] > 15) { cost[0] += performance.now() - t0; if (cost[1] === 55) { const ms = cost[0] / 40, q = ms > 24 ? 384 : ms < 9 && src === 'cam' ? 640 : res; if (q !== res) { res = q; sizeFor(vid.videoWidth, vid.videoHeight); } } }
