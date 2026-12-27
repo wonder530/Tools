@@ -37,11 +37,12 @@ body{margin:0;position:fixed;left:0;right:0;top:var(--top,0px);height:var(--vh,1
 .in{max-width:760px;margin:auto;display:grid;gap:10px}
 h1{font-size:20px;font-weight:900;margin:0;line-height:1.3}p{margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-button{font:700 16px/1.2 inherit;font-family:inherit;min-height:48px;padding:0 16px;border:2px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
+button{white-space:nowrap;font:700 16px/1.2 inherit;font-family:inherit;min-height:48px;padding:0 16px;border:2px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
 button.go{background:var(--ink);color:#fff;flex:1 1 150px;font-size:19px;min-height:56px}
 button:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .seg{display:flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden;flex:1 1 230px}
 .seg button{border:0;border-radius:0;flex:1;padding:0 4px;min-height:44px}.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.tick{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:700;margin-right:12px}
 .back{color:inherit;font-weight:700;min-height:44px;display:inline-flex;align-items:center;justify-self:start}
 summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 .set{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
@@ -63,7 +64,8 @@ li div{padding:4px 8px;font-weight:700}li button{min-height:44px;width:100%;bord
 #panel{max-height:none}.team,#tb{grid-template-columns:minmax(0,1fr);align-content:center;text-align:center}#tb span{order:0;text-align:center}.team b{font-size:52px}
 .live{grid-template:auto minmax(0,1fr)/92px minmax(0,1fr) 92px!important;grid-template-areas:"a s b" "a s b"!important}
 .live #time{position:absolute;z-index:1;top:0;left:50%;transform:translateX(-50%);grid-area:s;background:#17120ccc;padding:2px 12px;border-radius:0 0 8px 8px}
-.live #flash{inset:auto 0 0;transform:translateY(101%)}.live #flash.on{transform:none}.live #clock{font-size:26px}.live #panel{left:92px;right:92px;max-height:80%}.live[data-p=run] #panel{left:auto;right:104px;padding-right:0}}
+.live #flash{inset:auto 0 0;transform:translateY(101%)}.live #flash.on{transform:none}.live[data-p=ready] .in{grid-template-columns:minmax(0,1fr) auto;align-items:center}.live[data-p=ready] #sub{display:none}.live[data-p=ready] #panel{padding-block:8px}.live[data-p=ready] #acts{flex-wrap:nowrap}.live[data-p=ready] h1{font-size:17px}
+.live #clock{font-size:26px}.live #panel{left:92px;right:92px;max-height:80%}.live[data-p=run] #panel{left:auto;right:104px;padding-right:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div id="app">
@@ -73,20 +75,24 @@ li div{padding:4px 8px;font-weight:700}li button{min-height:44px;width:100%;bord
  <div id="stage"><canvas id="cv" aria-label="比賽畫面"></canvas><div id="big" hidden></div><div id="warn" role="status" hidden></div><div id="flash" role="status"></div></div>
  <div id="panel"><div class="in">
   <h1 id="msg">碰碰車對戰</h1><p id="sub"></p>
-  <div class="row" id="opts"><div class="seg" id="mode" role="group" aria-label="玩法"></div><div class="seg" id="dur" role="group" aria-label="比賽時間"></div></div>
   <div class="row" id="acts"></div>
+  <div class="row" id="opts"><div class="seg" id="mode" role="group" aria-label="玩法"></div><div class="seg" id="dur" role="group" aria-label="比賽時間"></div>
+   <label class="tick"><input type="checkbox" id="out" checked><span id="tOut">跑出畫面扣血</span></label><label class="tick"><input type="checkbox" id="wall" checked><span id="tWall">撞牆扣血</span></label></div>
   <ul id="log" hidden></ul>
   <a class="back" id="back" href="../">‹ 回工具目錄</a>
   <details id="more"><summary>設定與規則</summary><div class="in">
    <p>手機架在固定的位置，斜拍就可以，不用清空背景。畫面裡會動的東西就會被當成車。</p>
    <p>血條：雙方從 100 開始，前進或倒車撞到對方都會扣對方的血。衝得越快、助跑越遠，扣越多（2 到 30）。對撞時速度快的一方贏，慢的扣血。血扣完或時間到就分出勝負。</p>
+   <p>邊界：勾選後，車子開出畫面或高速撞上牆和家具，扣自己的血（3 到 20，看速度）；計分玩法則扣 1 分。</p>
    <p>計分：每撞到對方一次得 1 分。撞到後要先分開，下一次才會再算。</p>
    <div class="set">
+    <label>畫面方向<select id="ori"><option value="landscape" selected>橫向</option><option value="portrait">直向</option><option value="any">跟著手機</option></select></label>
     <label>傷害<select id="power"><option value="0.6">輕</option><option value="1" selected>標準</option><option value="1.6">重</option></select></label>
     <label>碰撞判定<select id="radius"><option value="1">嚴格</option><option value="2" selected>標準</option><option value="3">寬鬆</option></select></label>
     <label>車子偵測<select id="sens"><option value="0.75">較鈍（雜訊多時）</option><option value="1" selected>標準</option><option value="1.3">靈敏（抓不到車時）</option></select></label>
     <label>音效<input type="checkbox" id="snd" checked></label>
     <label>語音<input type="checkbox" id="say" checked></label>
+    <label>比賽時錄影（檢查誤判用）<input type="checkbox" id="rec"></label>
     <label>顯示追蹤色塊<input type="checkbox" id="mask"></label>
    </div></div></details>
  </div></div>
@@ -99,18 +105,18 @@ li div{padding:4px 8px;font-weight:700}li button{min-height:44px;width:100%;bord
 const $ = i => document.getElementById(i), cv = $('cv'), g = cv.getContext('2d'), vid = $('vid'), app = $('app');
 const small = document.createElement('canvas'), sg = small.getContext('2d', { willReadFrequently: true });
 const TINT = { w: ['白車', '#ffffff', '#17120c'], k: ['黑車', '#2b2b2e', '#ffffff'], s: ['灰車', '#b9bcc2', '#17120c'], r: ['紅車', '#e0392f', '#ffffff'], o: ['橘車', '#f08a24', '#17120c'], y: ['黃車', '#f7d23e', '#17120c'], g: ['綠車', '#c0e65a', '#17120c'], b: ['藍車', '#2f6fdb', '#ffffff'], p: ['紫車', '#a25bd0', '#ffffff'] };
-let src = 'demo', phase = 'demo', tr = null, ref = new Referee(), sim = null, stream = null, mode = 'hp';
+let src = 'demo', phase = 'demo', tr = null, ref = new Referee(), border = new Border(), sim = null, stream = null, mode = 'hp';
 let val = [100, 100], dur = 120, left = 120000, last = 0, events = [], pops = [], trail = [[], []], countAt = 0, flashT = 0, ac = null, wl = null, busy = false, overAt = 0, team = [], teamKey = '';
 
 // ---------- 設定（記在這台裝置） ----------
-const KEYS = ['radius', 'sens', 'power', 'snd', 'say', 'mask'], chk = k => $(k).type === 'checkbox' ? 'checked' : 'value';
+const KEYS = ['radius', 'sens', 'power', 'snd', 'say', 'mask', 'out', 'wall', 'ori', 'rec'], chk = k => $(k).type === 'checkbox' ? 'checked' : 'value';
 try { const o = JSON.parse(localStorage.getItem('carbattle') || '{}'); for (const k of KEYS) if (k in o) { $(k)[chk(k)] = o[k]; if ($(k).value === '') $(k).selectedIndex = 1; } if ([60, 120, 180, 300].includes(o.dur)) dur = o.dur; if (o.mode === 'pt') mode = 'pt'; } catch {}
-const apply = () => { if (tr) { tr.radius = +$('radius').value; tr.sens = +$('sens').value; } ref.power = +$('power').value; };
+const apply = () => { if (tr) { tr.radius = +$('radius').value; tr.sens = +$('sens').value; } ref.power = border.power = +$('power').value; border.out = $('out').checked; border.wall = $('wall').checked; };
 const save = () => { try { localStorage.setItem('carbattle', JSON.stringify({ dur, mode, ...Object.fromEntries(KEYS.map(k => [k, $(k)[chk(k)]])) })); } catch {} apply(); };
 KEYS.forEach(k => $(k).addEventListener('change', save));
 $('dur').innerHTML = [60, 120, 180, 300].map(s => `<button data-v="${s}">${s / 60} 分鐘</button>`).join('');
 $('mode').innerHTML = [['hp', '血條'], ['pt', '計分']].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('');
-const drawOpts = () => { for (const [i, v] of [['dur', dur], ['mode', mode]]) $(i).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v))); };
+const drawOpts = () => { for (const [i, v] of [['dur', dur], ['mode', mode]]) $(i).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v))); const u = mode === 'hp' ? '扣血' : '扣分'; $('tOut').textContent = '跑出畫面' + u; $('tWall').textContent = '撞牆' + u; };
 $('dur').addEventListener('click', e => { const v = +e.target.dataset?.v; if (v) { dur = v; drawOpts(); save(); } });
 $('mode').addEventListener('click', e => { const v = e.target.dataset?.v; if (v) { mode = v; drawOpts(); save(); if (src === 'demo') newDemo(); } }); drawOpts(); apply();
 
@@ -127,14 +133,14 @@ function teams() { // 隊名、隊色跟著車子顏色走
   team.forEach((t, k) => { $('n' + k).textContent = t.name; const e = $(k ? 'tb' : 'ta'); e.style.setProperty('--c', t.bg); e.style.setProperty('--i', t.ink); });
 }
 function showVal() { val.forEach((v, k) => { $('s' + k).textContent = v; $('h' + k).hidden = mode !== 'hp'; const [u, i] = $('h' + k).children, q = Math.max(0, Math.min(1, v / 100)); u.style.transform = i.style.transform = `scaleX(${q})`; i.className = q <= .25 ? 'low' : q <= .5 ? 'mid' : ''; }); }
-const zero = () => { val = mode === 'hp' ? [100, 100] : [0, 0]; events = []; pops = []; trail = [[], []]; overAt = 0; ref.reset(); showVal(); };
+const zero = () => { val = mode === 'hp' ? [100, 100] : [0, 0]; events = []; pops = []; trail = [[], []]; overAt = 0; ref.reset(); border.reset(); showVal(); };
 const clock = () => { const s = Math.max(0, Math.ceil(left / 1000)); $('clock').textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; $('clock').classList.toggle('low', phase === 'run' && s <= 10); };
 function flash(t, bg, ink, ms = 1200) { const f = $('flash'); f.textContent = t; f.style.background = bg; f.style.color = ink; f.classList.add('on'); clearTimeout(flashT); flashT = setTimeout(() => f.classList.remove('on'), ms); }
 
 // ---------- 流程 ----------
 const ACTS = {
   cam: ['開啟相機', openCam, 1], file: ['改用錄影檔', () => $('file').click()], start: ['開始比賽', start, 1], find: ['重新找車', () => { tr.reset(); teamKey = ''; }],
-  pause: ['暫停', () => setPhase('pause')], resume: ['繼續', () => { full(); setPhase('run'); }, 1], end: ['結束比賽', finish], again: ['再比一場', () => { full(); setPhase('ready'); }, 1], exit: ['離開', home]
+  pause: ['暫停', () => setPhase('pause')], resume: ['繼續', () => { full(); setPhase('run'); }, 1], end: ['結束比賽', finish], again: ['再比一場', () => { full(); setPhase('ready'); }, 1], exit: ['離開', home], lens: ['切換鏡頭', nextLens], save: ['儲存錄影', saveRec]
 };
 const TXT = {
   demo: ['手機對著地板，撞到對方就扣血', '上面是示範畫面。手機架好後按「開啟相機」，畫面裡會動的東西就是車，什麼顏色都可以。', ['cam', 'file']],
@@ -144,17 +150,18 @@ const TXT = {
 function setPhase(p) {
   phase = p; const [m, s, a] = TXT[p]; app.classList.toggle('live', src !== 'demo'); app.dataset.p = p;
   $('msg').textContent = m; $('sub').textContent = s; $('sub').hidden = !s;
-  $('acts').replaceChildren(...a.map(k => { const [t, f, go] = ACTS[k], b = document.createElement('button'); b.id = 'b-' + k; b.textContent = t; if (go) b.className = 'go'; b.onclick = () => { wake(); f(); }; return b; }));
+  $('acts').replaceChildren(...[...a, ...(p === 'ready' && src === 'cam' && lenses.length > 1 ? ['lens'] : []), ...(p === 'over' && recBlob ? ['save'] : [])].map(k => { const [t, f, go] = ACTS[k], b = document.createElement('button'); b.id = 'b-' + k; b.textContent = t; if (go) b.className = 'go'; b.onclick = () => { wake(); f(); }; return b; }));
   $('phase').textContent = { demo: '示範', ready: '準備', count: '準備', run: '剩餘', pause: '暫停', over: '結束' }[p];
   $('opts').hidden = p !== 'demo' && p !== 'over'; $('more').hidden = !['demo', 'pause', 'over'].includes(p); $('back').hidden = p !== 'demo'; $('panel').hidden = p === 'count';
   $('big').hidden = p !== 'count'; $('big').textContent = ''; $('warn').hidden = true;
-  if (p === 'ready') { left = dur * 1000; zero(); tr.cars.forEach(c => c.fixed = false); if (src === 'file') vid.currentTime = 0; readyMsg(); }
+  if (p === 'ready') { left = dur * 1000; zero(); tr.cars.forEach(c => c.fixed = false); recBlob = null; if (src === 'file') vid.currentTime = 0; readyMsg(); }
+  if (rec) try { if (p === 'pause') rec.pause(); else if (p === 'run' && rec.state === 'paused') rec.resume(); } catch {}
   if (src === 'file') { if (p === 'run') vid.play(); else vid.pause(); }
-  if (p === 'over') verdict();
+  if (p === 'over') { verdict(); stopRec(); }
   clock(); drawLog();
 }
 function readyMsg() {
-  const n = tr.cars.filter(c => c.on).length, m = n === 2 ? `找到${team[0].name}和${team[1].name}` : n ? '找到一台車' : '還沒看到車', s = n === 2 ? '框錯了沒關係，車子一動就會自動改正，也可以直接點畫面上的車。' : '可以直接開始，車子一動就會抓到。';
+  const n = tr.cars.filter(c => c.on).length, m = n === 2 ? `找到${team[0].name}和${team[1].name}` : n ? '找到一台車' : '還沒看到車', s = n === 2 ? '框錯了沒關係，車子一動就會自動改正，也可以直接點畫面上的車。' : '可以直接開始，車子一動就會抓到。' + (src === 'cam' && innerHeight > innerWidth && $('ori').value === 'landscape' ? '把手機轉橫，場地可以拍得更大。' : '');
   if ($('msg').textContent !== m) $('msg').textContent = m; if ($('sub').textContent !== s) { $('sub').textContent = s; $('sub').hidden = false; }
 }
 function verdict() { $('msg').textContent = val[0] === val[1] ? `平手，${val[0]} 比 ${val[1]}` : `${team[val[0] > val[1] ? 0 : 1].name}獲勝，${Math.max(...val)} 比 ${Math.min(...val)}`; }
@@ -163,30 +170,68 @@ function drawLog() {
   const ul = $('log'); ul.hidden = !events.length || !['pause', 'over'].includes(phase); if (ul.hidden) return;
   ul.replaceChildren(...events.map(e => {
     const li = document.createElement('li'), d = document.createElement('div'), i = new Image(), b = document.createElement('button'); if (e.off) li.className = 'n';
-    i.src = e.img; i.alt = '撞擊瞬間'; const s = e.t / 1000 | 0; d.textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')} ` + (mode === 'hp' ? `${team[1 - e.who].name} -${e.cut}` : `${team[e.who].name} +1`);
-    b.textContent = e.off ? '恢復' : '取消這次'; b.onclick = () => { e.off = !e.off; const q = e.off ? 1 : -1; if (mode === 'hp') val[1 - e.who] = Math.max(0, Math.min(100, val[1 - e.who] + q * e.cut)); else val[e.who] -= q; showVal(); drawLog(); if (phase === 'over') verdict(); };
+    i.src = e.img; i.alt = '撞擊瞬間'; const s = e.t / 1000 | 0; d.textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')} ` + (e.why ? `${team[e.lose].name}${e.why} -${e.cut}` : mode === 'hp' ? `${team[e.lose].name} -${e.cut}` : `${team[e.who].name} +1`);
+    b.textContent = e.off ? '恢復' : '取消這次'; b.onclick = () => { e.off = !e.off; const q = e.off ? 1 : -1; if (mode === 'hp') val[e.lose] = Math.max(0, Math.min(100, val[e.lose] + q * e.cut)); else if (e.why) val[e.lose] = Math.max(0, val[e.lose] + q * e.cut); else val[e.who] = Math.max(0, val[e.who] - q); showVal(); drawLog(); if (phase === 'over') verdict(); };
     li.append(i, d, b); return li;
   }));
 }
-function full() { try { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch {} }
-function start() { full(); try { screen.orientation.lock(screen.orientation.type).catch(() => {}); } catch {} setPhase('count'); countAt = performance.now(); }
+async function full() { // 全螢幕並鎖定方向（iPhone 不支援，改用提示）
+  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch {}
+  try { const o = $('ori').value; if (o === 'any') screen.orientation.unlock(); else await screen.orientation.lock(o); } catch {}
+}
+function start() { full(); setPhase('count'); countAt = performance.now(); startRec(); }
+// 比賽錄影：只存在手機記憶體，按「儲存錄影」才會下載
+let rec = null, recBlob = null;
+function startRec() { recBlob = null; if (!$('rec').checked || !stream || !window.MediaRecorder) return; try { const type = ['video/webm;codecs=vp8', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)), parts = [], m = rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 3e6 }); m.ondataavailable = e => e.data.size && parts.push(e.data); m.onstop = () => { if (phase === 'over') { recBlob = new Blob(parts, { type }); setPhase('over'); } }; m.start(1000); } catch { rec = null; } }
+function stopRec() { const m = rec; rec = null; try { if (m && m.state !== 'inactive') m.stop(); } catch {} }
+function saveRec() { const a = document.createElement('a'), u = URL.createObjectURL(recBlob); a.href = u; a.download = '碰碰車錄影.' + (recBlob.type.includes('mp4') ? 'mp4' : 'webm'); a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 function finish() { setPhase('over'); tone(660, .2); tone(520, .2, 'square', .15, .22); tone(390, .5, 'square', .15, .44); say(val[0] === val[1] ? '時間到，平手' : `${team[val[0] > val[1] ? 0 : 1].name}獲勝`); }
-function home() { stopSrc(); try { screen.orientation.unlock(); } catch {} if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); src = 'demo'; newDemo(); setPhase('demo'); }
+function home() { stopRec(); recBlob = null; stopSrc(); try { screen.orientation.unlock(); } catch {} if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); src = 'demo'; newDemo(); setPhase('demo'); }
 
 // ---------- 來源 ----------
-function sizeFor(w, h) { const k = 384 / Math.max(w, h); small.width = Math.round(w * k); small.height = Math.round(h * k); const m = Math.min(1, 1280 / Math.max(w, h)); cv.width = Math.round(w * m); cv.height = Math.round(h * m); tr = new Tracker(small.width, small.height); teamKey = ''; apply(); teams(); }
+let res = 512, cost = [0, 0]; // 分析解析度：廣角時車子小，先用高的，手機跑不動再降
+function sizeFor(w, h) { const k = res / Math.max(w, h); small.width = Math.round(w * k); small.height = Math.round(h * k); const m = Math.min(1, 1280 / Math.max(w, h)); cv.width = Math.round(w * m); cv.height = Math.round(h * m); tr = new Tracker(small.width, small.height); teamKey = ''; apply(); teams(); }
 function grab(s) { sg.imageSmoothingQuality = 'medium'; sg.drawImage(s, 0, 0, small.width, small.height); return sg.getImageData(0, 0, small.width, small.height).data; }
 function stopSrc() { stream?.getTracks().forEach(t => t.stop()); stream = null; vid.pause(); vid.srcObject = null; if (vid.src) { URL.revokeObjectURL(vid.src); vid.removeAttribute('src'); vid.load(); } try { wl?.release(); } catch {} wl = null; }
+// ---------- 鏡頭 ----------
+// 有些手機把廣角做成 0.5 倍變焦，有些是另一顆鏡頭，兩種都列進來輪流切換
+let lenses = [], lens = 0;
+async function useCam(id) {
+  stream?.getTracks().forEach(t => t.stop());
+  const st = stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+  const tk = st.getVideoTracks()[0]; tk.onended = () => { if (stream === st) { home(); $('msg').textContent = '相機中斷了，請重新開啟'; } };
+  vid.srcObject = st; await vid.play(); return tk;
+}
+const zoomOf = tk => { try { return tk.getCapabilities?.().zoom; } catch {} };
+const setZoom = async (tk, z) => { try { await tk.applyConstraints({ advanced: [{ zoom: z }] }); } catch {} };
+async function findLenses(tk) {
+  const id = tk.getSettings().deviceId, z = zoomOf(tk), front = /front|user|前/i; let all = [];
+  try { all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId && d.deviceId !== id && !front.test(d.label)); } catch {}
+  lenses = [{ id }]; if (z && z.min < .95) lenses.unshift({ id, zoom: z.min, wide: true });
+  for (const d of all) lenses.push({ id: d.deviceId, wide: /ultra|0[.,]5|超廣角/i.test(d.label) });
+}
+async function goLens(i, tk) {
+  lens = i; const l = lenses[i], cur = tk || stream.getVideoTracks()[0]; let t = cur; if (cur.getSettings().deviceId !== l.id) t = await useCam(l.id);
+  const z = zoomOf(t); if (z) await setZoom(t, l.zoom ?? Math.max(z.min, Math.min(1, z.max)));
+}
+async function nextLens() {
+  if (busy) return; busy = true; const old = lens;
+  for (let k = 1; k <= lenses.length; k++) try { await goLens((old + k) % lenses.length); break; } catch {} // 打不開的鏡頭就跳過
+  try { localStorage.setItem('carbattle-lens', JSON.stringify(lenses[lens])); } catch {}
+  busy = false; if (src !== 'cam') return; sizeFor(vid.videoWidth, vid.videoHeight); flash(`鏡頭 ${lens + 1}／${lenses.length}`, '#fff', '#17120c', 900);
+}
 async function openCam() {
-  if (busy) return; busy = true; full(); $('msg').textContent = '正在開啟相機…';
+  if (busy) return; busy = true; $('msg').textContent = '正在開啟相機…'; const fs = full();
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: 'NotAllowedError' });
-    const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
-    stopSrc(); stream = st; vid.srcObject = st; await vid.play(); src = 'cam'; sim = null; sizeFor(vid.videoWidth, vid.videoHeight);
-    st.getVideoTracks()[0].onended = () => { if (stream === st) { home(); $('msg').textContent = '相機中斷了，請重新開啟'; } };
+    stopSrc(); const tk = await useCam(); await fs; await findLenses(tk);
+    let i = lenses.findIndex(l => l.wide); try { const o = JSON.parse(localStorage.getItem('carbattle-lens')); const q = lenses.findIndex(l => l.id === o.id && l.zoom === o.zoom); if (q >= 0) i = q; } catch {}
+    try { await goLens(i < 0 ? lenses.findIndex(l => l.id === tk.getSettings().deviceId) : i, tk); } catch { await useCam(); lens = 0; }
+    src = 'cam'; sim = null; res = 512; cost = [0, 0]; sizeFor(vid.videoWidth, vid.videoHeight);
     try { wl = await navigator.wakeLock.request('screen'); } catch {}
     setPhase('ready');
   } catch (e) {
+    if (src !== 'demo') { src = 'demo'; newDemo(); } stopSrc();
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     const no = e.name === 'NotFoundError', use = e.name === 'NotReadableError'; $('msg').textContent = no ? '這台裝置找不到相機' : use ? '相機正被其他程式使用' : '這裡不能使用相機';
     $('sub').textContent = no ? '請改用手機開啟，或選一段錄影檔來判定。' : use ? '關掉其他用到相機的程式後再試一次。' : '請在瀏覽器的網站設定裡允許相機，再重新整理。若是從 LINE 等 App 裡打開的，請改用 Chrome 或 Safari。';
@@ -194,7 +239,9 @@ async function openCam() {
 }
 $('file').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; stopSrc(); vid.src = URL.createObjectURL(f);
-  try { await new Promise((r, j) => { vid.onloadeddata = r; vid.onerror = j; }); src = 'file'; sim = null; sizeFor(vid.videoWidth, vid.videoHeight); setPhase('ready'); }
+  try { await new Promise((r, j) => { vid.onloadeddata = r; vid.onerror = j; });
+    if (!isFinite(vid.duration)) { await new Promise(r => { vid.onseeked = r; vid.currentTime = 1e7; }); await new Promise(r => { vid.onseeked = r; vid.currentTime = 0; }); vid.onseeked = null; } // 瀏覽器錄的影片沒有寫長度
+    src = 'file'; res = 512; sim = null; sizeFor(vid.videoWidth, vid.videoHeight); setPhase('ready'); }
   catch { home(); $('msg').textContent = '這個影片無法播放'; $('sub').textContent = '請改用 MP4 或 WebM 格式再試一次。'; }
 });
 vid.addEventListener('ended', () => { if (src === 'file' && phase === 'run') finish(); });
@@ -210,21 +257,26 @@ cv.addEventListener('pointerdown', e => {
 });
 
 // ---------- 撞擊 ----------
-function hit(r) {
-  if (!r || r.who == null || overAt) return; const K = cv.width / small.width, lose = 1 - r.who, now = performance.now(), p = Math.min(1, r.dmg / 25);
-  const cut = Math.min(r.dmg, val[lose]);
-  pops.push({ k: mode === 'hp' ? lose : r.who, x: r.x * K, y: r.y * K, t: now, p, text: mode === 'hp' ? '-' + r.dmg : '+1' });
-  if (mode === 'hp') val[lose] -= cut; else val[r.who]++;
-  showVal(); const el = $((mode === 'hp' ? lose : r.who) ? 'tb' : 'ta'); el.classList.remove('hurt'); void el.offsetWidth; el.classList.add('hurt');
+function hit(r) { // 車撞車
+  if (!r || r.who == null) return; const lose = 1 - r.who, T = team[r.who], hp = mode === 'hp';
+  hurt({ who: r.who, lose, pts: hp ? r.dmg : 1, p: Math.min(1, r.dmg / 25), x: r.x, y: r.y, text: hp ? `${r.headOn ? '對撞！' : r.dmg > 17 ? '猛擊！' : ''}${T.name}擊中${team[lose].name}` : `${T.name}得分`, T });
+}
+function bump(e) { hurt({ who: null, lose: e.k, why: e.type === 'out' ? '出界' : '撞牆', pts: mode === 'hp' ? e.dmg : 1, p: Math.min(1, e.dmg / 25), x: e.x, y: e.y, text: `${team[e.k].name}${e.type === 'out' ? '出界' : '撞牆'}`, T: team[e.k] }); }
+function hurt(r) {
+  if (overAt) return; const K = cv.width / small.width, now = performance.now(), hp = mode === 'hp', { lose, p } = r, minus = hp || r.why, on = minus ? lose : r.who;
+  const cut = minus ? Math.min(r.pts, val[lose]) : 1;
+  pops.push({ k: on, x: r.x * K, y: r.y * K, t: now, p, minus, text: minus ? '-' + r.pts : '+1' });
+  if (minus) val[lose] -= cut; else val[on]++;
+  showVal(); const el = $(on ? 'tb' : 'ta'); el.classList.remove('hurt'); void el.offsetWidth; el.classList.add('hurt');
   crash(p); try { if (src !== 'demo') navigator.vibrate?.(30 + p * 90); } catch {}
-  const T = team[r.who]; flash(mode === 'hp' ? `${r.headOn ? '對撞！' : p > .7 ? '猛擊！' : ''}${T.name}擊中${team[lose].name}` : `${T.name}得分`, T.bg, T.ink);
+  flash(r.text, r.T.bg, r.T.ink);
   if (src !== 'demo') {
-    if (mode === 'pt') say(`${T.name}得分`); else if (val[lose] > 0 && val[lose] <= 25 && val[lose] + cut > 25) say(`${team[lose].name}快沒血了`);
+    if (r.why || !hp) say(r.text); else if (val[lose] > 0 && val[lose] <= 25 && val[lose] + cut > 25) say(`${team[lose].name}快沒血了`);
     const w = Math.round(cv.width * .5), h = w * .64, th = Object.assign(document.createElement('canvas'), { width: 200, height: 128 });
     th.getContext('2d').drawImage(cv, Math.max(0, Math.min(cv.width - w, r.x * K - w / 2)), Math.max(0, Math.min(cv.height - h, r.y * K - h / 2)), w, h, 0, 0, 200, 128);
-    events.unshift({ who: r.who, cut, t: elapsed(), img: th.toDataURL('image/jpeg', .6) });
+    events.unshift({ who: r.who, lose, why: r.why, cut, t: elapsed(), img: th.toDataURL('image/jpeg', .6) });
   }
-  if (mode === 'hp' && val[lose] <= 0) { overAt = now + 1600; flash(`${team[lose].name}被擊倒！`, '#d3202e', '#fff', 1600); }
+  if (hp && val[lose] <= 0) { overAt = now + 1600; flash(`${team[lose].name}被擊倒！`, '#d3202e', '#fff', 1600); }
 }
 
 // ---------- 畫面 ----------
@@ -232,7 +284,7 @@ function overlay(now) {
   const K = cv.width / small.width, U = Math.min(cv.width, cv.height), lw = Math.max(2, U / 240);
   if ($('mask').checked) { const im = sg.createImageData(small.width, small.height); for (let i = 0; i < tr.n; i++) { const l = tr.lab[i]; if (l || tr.diff[i]) im.data.set(l === 1 ? [255, 0, 200, 150] : l === 2 ? [0, 200, 255, 150] : [255, 200, 0, 110], i * 4); } sg.putImageData(im, 0, 0); g.drawImage(small, 0, 0, cv.width, cv.height); }
   tr.cars.forEach((c, k) => {
-    if (!c.on || c.lost > 15) return; const tl = trail[k], T = team[k], hurt = pops.some(p => p.k === k && now - p.t < 350) && mode === 'hp', col = hurt ? '#ff2a1a' : T.bg; g.lineJoin = 'round';
+    if (!c.on || c.lost > 15) return; const tl = trail[k], T = team[k], hurt = pops.some(p => p.k === k && now - p.t < 350 && p.minus), col = hurt ? '#ff2a1a' : T.bg; g.lineJoin = 'round';
     if (tl.length > 1) { g.strokeStyle = T.bg; g.globalAlpha = .5; g.lineWidth = lw * 1.6; g.beginPath(); tl.forEach(p => g.lineTo(p[0] * K, p[1] * K)); g.stroke(); g.globalAlpha = 1; }
     const L = c.L * K, B = c.B * K; g.save(); g.translate(c.x * K, c.y * K); g.rotate(c.a); g.globalAlpha = c.lost > 3 ? .3 : 1; g.beginPath(); g.roundRect(-L - lw, -B - lw, L * 2 + lw * 2, B * 2 + lw * 2, B * .35);
     if (hurt) { g.fillStyle = '#ff2a1a77'; g.fill(); } if (phase === 'ready' && !c.moved) g.setLineDash([lw * 4, lw * 3]);
@@ -248,7 +300,7 @@ function overlay(now) {
     if (q < .35) { const e = q / .35, R = U * (.07 + .1 * e) * (.7 + p.p); g.save(); g.translate(p.x, p.y); g.globalAlpha = 1 - e; g.fillStyle = '#ffd21f'; g.strokeStyle = '#d3202e'; g.lineWidth = lw * 2; g.beginPath(); for (let i = 0; i < 20; i++) { const r = i % 2 ? R * .5 : R; g.lineTo(Math.cos(i * Math.PI / 10) * r, Math.sin(i * Math.PI / 10) * r); } g.closePath(); g.fill(); g.stroke(); g.restore(); }
     // 扣血數字：先彈大，再往上飄走；撞越重字越大
     const z = U * (.1 + .09 * p.p) * (q < .12 ? .5 + q / .12 * .9 : q < .22 ? 1.4 - (q - .12) / .1 * .4 : 1), x = Math.max(z, Math.min(cv.width - z, (c.on ? c.x * K : p.x))), y = Math.max(z, (c.on ? (c.y - c.B) * K : p.y) - U * (.05 + .16 * q));
-    g.globalAlpha = q > .7 ? (1 - q) / .3 : 1; g.font = `800 ${z}px "Saira Condensed","Arial Narrow",sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = z * .2; g.strokeText(p.text, x, y); g.strokeStyle = '#17120c'; g.lineWidth = z * .07; g.strokeText(p.text, x, y); g.fillStyle = mode === 'hp' ? '#e3170a' : '#159a34'; g.fillText(p.text, x, y); g.globalAlpha = 1;
+    g.globalAlpha = q > .7 ? (1 - q) / .3 : 1; g.font = `800 ${z}px "Saira Condensed","Arial Narrow",sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = z * .2; g.strokeText(p.text, x, y); g.strokeStyle = '#17120c'; g.lineWidth = z * .07; g.strokeText(p.text, x, y); g.fillStyle = p.minus ? '#e3170a' : '#159a34'; g.fillText(p.text, x, y); g.globalAlpha = 1;
   }
 }
 function frame(now) {
@@ -259,10 +311,12 @@ function frame(now) {
   if (phase === 'run') { if (src === 'file') left = Math.max(0, (vid.duration - vid.currentTime) * 1000); else left -= dt; }
   clock(); g.drawImage(s, 0, 0, cv.width, cv.height);
   if (phase !== 'over') {
-    const touch = tr.track(grab(s), src === 'file' && phase === 'run' ? 1e7 + vid.currentTime * 1000 : now); teams(); // 準備與倒數時也持續追蹤，但不算撞擊
+    const t0 = performance.now(), touch = tr.track(grab(s), src === 'file' && phase === 'run' ? 1e7 + vid.currentTime * 1000 : now); teams();
+    if (phase === 'ready' && res > 384 && ++cost[1] > 15) { cost[0] += performance.now() - t0; if (cost[1] === 55) { if (cost[0] / 40 > 24) { res = 384; sizeFor(vid.videoWidth, vid.videoHeight); } } }
+    // 準備與倒數時也持續追蹤，但不算撞擊
     tr.cars.forEach((c, k) => { if (c.on && !c.lost) trail[k].push([c.x, c.y]); if (trail[k].length > 20 || !c.on) trail[k].shift(); });
     if (phase === 'ready') readyMsg();
-    if (phase === 'run' || phase === 'demo') { hit(ref.update(tr, touch, src === 'file' ? 1e7 + vid.currentTime * 1000 : now)); if (phase === 'run') tr.cars.forEach(c => { if (c.moved && c.name) c.fixed = true; }); }
+    if (phase === 'run' || phase === 'demo') { const t = src === 'file' ? 1e7 + vid.currentTime * 1000 : now; hit(ref.update(tr, touch, t)); if (phase === 'run') border.update(tr, t, ref.c || touch?.near).forEach(bump); if (phase === 'run') tr.cars.forEach(c => { if (c.moved && c.name) c.fixed = true; }); }
     const miss = tr.cars.map((c, k) => !c.on || c.lost > 20 ? team[k].name : 0).filter(Boolean); $('warn').hidden = phase !== 'run' || !miss.length; if (miss.length) { const t = `看不到${miss.join('和')}，開動或點一下車子`; if ($('warn').textContent !== t) $('warn').textContent = t; }
   }
   overlay(now);
