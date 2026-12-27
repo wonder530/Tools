@@ -1,6 +1,6 @@
 // 離線快取：有網路時抓最新版，沒網路或 3 秒沒回應時用快取。新增工具時把資料夾加進 FILES。
-const CACHE='tools-v7';
-const FILES=['./','fit.js','manifest.webmanifest','icon-180.png','icon-512.png','qr/','qr/jsQR.js','watermark/','heic/heic.js','heic/worker.js','heic/libheif-bundle.js','yt-sub/','car-battle/','car-battle/tracker.js','car-battle/sim.js','car-battle/sprites.js'];
+const CACHE='tools-v8';
+const FILES=['./','fit.js','version.js','manifest.webmanifest','icon-180.png','icon-512.png','qr/','qr/jsQR.js','watermark/','heic/heic.js','heic/worker.js','heic/libheif-bundle.js','yt-sub/','car-battle/','car-battle/tracker.js','car-battle/sim.js','car-battle/sprites.js'];
 
 self.addEventListener('install',e=>{
   self.skipWaiting();

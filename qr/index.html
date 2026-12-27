@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<meta name="version" content="3">
+<script src="../version.js" defer></script>
 <script src="../fit.js"></script>
 <title>掃描 QR Code</title>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -38,10 +40,11 @@ dialog::backdrop{background:#0008}
 .h{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .h div{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .h small{display:block;color:var(--mute);font-size:13px}
+.ver{font-size:12px;font-weight:400;color:var(--mute);margin-left:8px;white-space:nowrap}
 </style>
 </head>
 <body>
-<header><a class="back" href="../" aria-label="回工具目錄">‹</a><h1>掃描 QR Code</h1><button id="bHist">紀錄</button></header>
+<header><a class="back" href="../" aria-label="回工具目錄">‹</a><h1>掃描 QR Code<small class="ver" data-ver></small></h1><button id="bHist">紀錄</button></header>
 
 <div class="view">
   <video id="v" playsinline muted></video>

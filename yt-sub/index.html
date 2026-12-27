@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="version" content="1">
+<script src="../version.js" defer></script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>訂閱整理</title>
 <style>
@@ -45,10 +47,11 @@ code{overflow-wrap:anywhere;background:var(--soft);padding:2px 5px;border-radius
 a{color:var(--acc)}
 #msg{padding:12px 14px;border-radius:10px;background:var(--soft);margin-bottom:12px;overflow-wrap:anywhere}
 #msg.err{border:2px solid var(--bad)}
+.ver{font-size:12px;font-weight:400;color:var(--mute);margin-left:8px;white-space:nowrap}
 </style>
 </head>
 <body>
-<header><h1>訂閱整理</h1><button id="bSet">設定</button></header>
+<header><h1>訂閱整理<small class="ver" data-ver></small></h1><button id="bSet">設定</button></header>
 <main>
 <div id="msg" role="status" hidden></div>
 <section class="card" id="src">

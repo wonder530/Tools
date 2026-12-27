@@ -2,6 +2,8 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <title>碰碰車對戰</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="version" content="5">
+<script src="../version.js" defer></script>
 <script src="../fit.js"></script>
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icon-180.png">
@@ -73,12 +75,13 @@ li div{padding:4px 8px;font-weight:700}li button{min-height:44px;width:100%;bord
 @media(orientation:landscape) and (max-height:560px){.live[data-p=ready] p{display:none}.live #flash{font-size:20px}}
 @media(orientation:portrait){.live #cv{object-position:50% 50%}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#ver{position:absolute;left:10px;top:max(8px,env(safe-area-inset-top));font-size:12px;color:#fff;opacity:.75;text-shadow:0 0 3px #000,0 1px 4px #000;pointer-events:none}
 </style></head><body>
 <div id="app">
  <div class="team" id="ta"><span id="n0">一號車</span><b id="s0">100</b><div class="bar" id="h0"><u></u><i></i></div></div>
  <div id="time"><div id="clock">2:00</div><div id="phase">示範</div></div>
  <div class="team" id="tb"><span id="n1">二號車</span><b id="s1">100</b><div class="bar" id="h1"><u></u><i></i></div></div>
- <div id="stage"><canvas id="cv" aria-label="比賽畫面"></canvas><div id="big" hidden></div><div id="warn" role="status" hidden></div><div id="flash" role="status"></div></div>
+ <div id="stage"><canvas id="cv" aria-label="比賽畫面"></canvas><small id="ver" data-ver></small><div id="big" hidden></div><div id="warn" role="status" hidden></div><div id="flash" role="status"></div></div>
  <div id="panel"><div class="in">
   <h1 id="msg">碰碰車對戰</h1><p id="sub"></p>
   <div class="row" id="acts"></div>
@@ -87,7 +90,7 @@ li div{padding:4px 8px;font-weight:700}li button{min-height:44px;width:100%;bord
   <ul id="log" hidden></ul>
   <a class="back" id="back" href="../">‹ 回工具目錄</a>
   <details id="more"><summary>設定與規則</summary><div class="in">
-   <p>手機架在固定的位置，斜拍就可以，不用清空背景。畫面裡會動的東西就會被當成車。</p>
+   <p>手機架在固定的位置，斜拍就可以，不用清空背景。畫面裡會動的東西就會被當成車。兩台車都認定之後，走進來的人、手或寵物都不會被當成車。</p>
    <p>血條：雙方從 100 開始，前進或倒車撞到對方都會扣對方的血。衝得越快、助跑越遠，扣越多（2 到 30）。對撞時速度快的一方贏，慢的扣血。血扣完或時間到就分出勝負。</p>
    <p>邊界：勾選後，車子開出畫面或高速撞上牆和家具，扣自己的血（3 到 20，看速度）；計分玩法則扣 1 分。</p>
    <p>怎樣才算撞到：兩車貼近之後，速度或方向要突然改變才算；擦身而過、照原本路線開走的不算。看不清楚時寧可不算。</p>

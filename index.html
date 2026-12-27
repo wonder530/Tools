@@ -21,6 +21,7 @@ nav a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 nav svg{width:52px;height:52px;padding:12px;border-radius:14px;background:var(--soft);fill:none;stroke:var(--acc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav b{display:block;font-size:18px}
 nav small{color:var(--mute);font-size:14px}
+nav .ver{font-size:12px;font-weight:400;margin-left:8px;white-space:nowrap}
 nav i{font-style:normal;font-size:26px;color:var(--mute)}
 p{color:var(--mute);font-size:14px;margin:18px 2px 0}
 </style>
@@ -28,27 +29,28 @@ p{color:var(--mute);font-size:14px;margin:18px 2px 0}
 <body>
 <main>
 <h1>工具目錄</h1>
-<!-- 新增工具：複製一個 <a> 區塊，改連結、圖示、名稱、說明；並把資料夾加進 sw.js 的 FILES -->
+<!-- 新增工具：複製一個 <a> 區塊，改連結、圖示、名稱、說明；工具頁要有 <meta name="version">；並把資料夾加進 sw.js 的 FILES -->
 <nav>
   <a href="qr/">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4M8 8h3v3H8zM14 8h2M8 14v2M13 13h3v3h-3z"/></svg>
-    <span><b>掃描 QR Code</b><small>相機或照片掃描，一鍵複製內容</small></span><i aria-hidden="true">›</i>
+    <span><b>掃描 QR Code<small class="ver" data-ver></small></b><small>相機或照片掃描，一鍵複製內容</small></span><i aria-hidden="true">›</i>
   </a>
   <a href="watermark/">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 9V7h8v2M12 7v10M10 17h4"/></svg>
-    <span><b>圖片浮水印</b><small>加上文字浮水印，支援 HEIF 轉 JPG</small></span><i aria-hidden="true">›</i>
+    <span><b>圖片浮水印<small class="ver" data-ver></small></b><small>加上文字浮水印，支援 HEIF 轉 JPG</small></span><i aria-hidden="true">›</i>
   </a>
   <a href="yt-sub/">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h9M4 18h9M16 13.5v6l5-3z"/></svg>
-    <span><b>訂閱整理</b><small>分類、篩選並批次退訂 YouTube 頻道</small></span><i aria-hidden="true">›</i>
+    <span><b>訂閱整理<small class="ver" data-ver></small></b><small>分類、篩選並批次退訂 YouTube 頻道</small></span><i aria-hidden="true">›</i>
   </a>
   <a href="car-battle/">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-3l2-5a2 2 0 0 1 2-1h7l4 5 3 1v3h-2M9 16h6M3 16h1M3 12h15M11 7v5"/><circle cx="6.5" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/></svg>
-    <span><b>碰碰車對戰</b><small>相機追蹤兩台玩具車，撞到就扣血</small></span><i aria-hidden="true">›</i>
+    <span><b>碰碰車對戰<small class="ver" data-ver></small></b><small>相機追蹤兩台玩具車，撞到就扣血</small></span><i aria-hidden="true">›</i>
   </a>
 </nav>
 <p id="off"></p>
 </main>
+<script src="version.js"></script>
 <script>
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready)

@@ -13,6 +13,8 @@
 
 新增工具：建立資料夾放 `index.html`，在根目錄 `index.html` 加一個連結，並把資料夾加進 `sw.js` 的 `FILES`。
 
+版本號：寫在每個工具 `index.html` 的 `<meta name="version" content="N">`，每次改版加 1，工具頁和目錄會自動顯示「第 N 版」。
+
 QR 辨識使用 [jsQR](https://github.com/cozmo/jsQR)（Apache-2.0，授權見 `qr/jsQR-LICENSE.txt`）。
 
 HEIC／HEIF 解碼使用 [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7（LGPL-3.0，未修改，授權見 `heic/libheif-LICENSE.txt`）。
