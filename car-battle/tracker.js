@@ -1,68 +1,145 @@
-// 追蹤核心：地板背景相減 → 顏色＋位置分車 → 估計車身方向 → 判定接觸
-// 車 0 = 白車，車 1 = 綠車。所有座標都是縮小後的分析畫面像素。
+// 追蹤核心：把開場畫面當地圖 → 會動、跟地圖不同的東西就是車 → 現場學它的顏色逐格跟車 → 判定接觸
+// 不需要空地板照片，也不限車子顏色。還沒動的車，先猜「地板上、不是地板色」的東西；猜錯會被真正會動的車取代。
+// 所有座標都是縮小後的分析畫面像素。
+const BINS = 16 * 16 * 5;
 class Tracker {
   constructor(w, h) {
     this.w = w; this.h = h; const n = this.n = w * h;
-    this.bg = new Float32Array(n * 3); this.bgN = 0;
-    this.fg = new Uint8Array(n); this.tmp = new Uint8Array(n); this.lab = new Uint8Array(n);
+    this.fg = new Uint8Array(n); this.tmp = new Uint8Array(n); this.lab = new Uint8Array(n); this.kind = new Uint8Array(n);
     this.bin = new Uint16Array(n); this.seen = new Uint8Array(n); this.stack = new Int32Array(n);
-    this.gain = [1, 1, 1]; this.cars = [null, null]; this.hist = [null, null];
-    this.sens = 1; this.radius = 2; this.fgRatio = 0;
+    this.bg = new Float32Array(n * 3); this.age = new Uint8Array(n); this.diff = new Uint8Array(n); this.mov = new Uint8Array(n); this.old = []; this.gain = [1, 1, 1]; this.sh = [0, 0]; this.cand = null; this.floor = null; this.fh = new Float32Array(BINS); this.sens = 1; this.radius = 2; this.f = 0; this.px = [[], []];
+    this.reset();
   }
-  resetFloor() { this.bg.fill(0); this.bgN = 0; this.cars = [null, null]; this.gain = [1, 1, 1]; this.lab.fill(0); this.fg.fill(0); }
-  addFloor(d) {
-    const b = this.bg, k = this.bgN++;
-    for (let i = 0, p = 0; i < this.n; i++, p += 4) for (let c = 0; c < 3; c++) b[i * 3 + c] = (b[i * 3 + c] * k + d[p + c]) / (k + 1);
-  }
-  // 多張畫面取中位數，車子有在移動時就能自動還原空地板（錄影檔用）
-  floorFromFrames(fr) {
-    this.resetFloor(); const m = fr.length, a = new Uint8Array(m);
-    for (let i = 0; i < this.n; i++) for (let c = 0; c < 3; c++) {
-      for (let k = 0; k < m; k++) a[k] = fr[k][i * 4 + c];
-      a.sort(); this.bg[i * 3 + c] = a[m >> 1];
+  reset() { this.cars = [0, 1].map(() => ({ x: 0, y: 0, a: 0, L: 1, B: 1, M: 1, vx: 0, vy: 0, lost: 99, on: false, moved: false, name: null, since: null, still: 0, speed: 0, log: [], run: 0, dir: 0 })); this.hist = [null, null]; this.first = [null, null]; this.lab.fill(0); this.last = 0; this.cand = null; this.mapN = 0; this.old = []; }
+  // 每格先分類像素：1 很像地板、2 大致像地板（反光）、0 其他
+  classify(d) {
+    const { w, h, n, bin, kind, lab } = this, R = [], B = [], Y = [];
+    for (let i = (h * .4 | 0) * w + 5; i < n; i += 23) if (!lab[i]) { const y = d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2] + 3; if (y > 90 && y < 750) { R.push(d[i * 4] / y); B.push(d[i * 4 + 2] / y); Y.push(y); } }
+    if (R.length > 50) { const m = a => a.sort((x, y) => x - y)[a.length >> 1], q = [m(R), m(B), m(Y)]; this.floor = this.floor ? this.floor.map((v, i) => v + .15 * (q[i] - v)) : q; }
+    const [fr, fb, fy] = this.floor || [.35, .3, 450], k = 1 / this.sens, H = this.f++ % 3 ? null : new Float32Array(BINS); let m = 0;
+    for (let i = 0, p = 0; i < n; i++, p += 4) {
+      const y = d[p] + d[p + 1] + d[p + 2] + 3, r = d[p] / y - fr, b = d[p + 2] / y - fb, l = y / fy;
+      kind[i] = l > .5 && l < 1.75 && Math.abs(r) + Math.abs(b) + 2 * Math.abs(r + b) < .13 * k ? (Math.abs(r) + Math.abs(b) < .06 ? 1 : 2) : 0;
+      const a = Math.max(0, Math.min(15, (r + .11) * 85 | 0)), c = Math.max(0, Math.min(15, (b + .09) * 80 | 0));
+      bin[i] = (l < .35 ? 0 : l < .62 ? 1 : l < .92 ? 2 : l < 1.25 ? 3 : 4) * 256 + a * 16 + c;
+      if (H && i > n * .4 && !lab[i] && (kind[i] || !(i % 5))) { H[bin[i]]++; m++; }
     }
-    this.bgN = m;
+    if (H && m > 200) { const S = this.smooth(H, m), t = this.f < 5 ? 1 : .15; for (let i = 0; i < BINS; i++) this.fh[i] += t * (S[i] - this.fh[i]); }
   }
-  segment(d) {
-    const { w, h, n, bg, fg, tmp, bin } = this;
-    // 相機自動曝光／白平衡會變，用地板像素估計整體增益
-    const r = [[], [], []];
-    for (let i = 7; i < n; i += 37) if (!fg[i]) for (let c = 0; c < 3; c++) { const b = bg[i * 3 + c]; if (b > 12 && d[i * 4 + c] < 252) r[c].push(d[i * 4 + c] / b); }
-    for (let c = 0; c < 3; c++) if (r[c].length > 60) { r[c].sort((x, y) => x - y); const g = r[c][r[c].length >> 1]; this.gain[c] += .5 * (Math.min(2.5, Math.max(.4, g)) - this.gain[c]); }
-    const [g0, g1, g2] = this.gain, ct = .13 / this.sens, hi = 1 + .24 / this.sens, lo = 1 - .45 / this.sens;
-    let cnt = 0;
+  // 地板從畫面底部往上延伸到哪裡；再往上是牆和家具，不在那裡猜車
+  floorTop() { const { w, h, kind } = this; let y = h - 1, bad = 0; for (; y > 0; y -= 2) { let c = 0; for (let x = 1; x < w; x += 2) c += kind[y * w + x] === 1 ? 1 : 0; if (c < w * .5 * .52) { if (++bad > h * .06) return y + 2 * bad; } else bad = 0; } return 0; }
+  smooth(H, m) {
+    const O = new Float32Array(BINS);
+    for (let l = 0; l < 5; l++) for (let a = 0; a < 16; a++) for (let c = 0; c < 16; c++) { const v = H[l * 256 + a * 16 + c]; if (!v) continue; for (let da = -1; da < 2; da++) for (let dc = -1; dc < 2; dc++) { const A = a + da, C = c + dc; if (A >= 0 && A < 16 && C >= 0 && C < 16) O[l * 256 + A * 16 + C] += v / m * (da || dc ? .07 : .44); } }
+    return O;
+  }
+  learn(k, px, rate = 1) {
+    const nf = px.filter(i => !this.kind[i]); if (nf.length > px.length * .3) px = nf; // 地板色不學進車子裡
+    const H = new Float32Array(BINS); for (const i of px) H[this.bin[i]]++;
+    const S = this.smooth(H, px.length); if (rate === 1 || !this.hist[k]) { this.hist[k] = S; this.first[k] = S.slice(); } else for (let i = 0; i < BINS; i++) this.hist[k][i] += rate * ((S[i] + this.first[k][i]) / 2 - this.hist[k][i]);
+  }
+  flood(s, ok, max) {
+    const { w, n, seen, stack } = this, px = []; let top = 0; stack[top++] = s; seen[s] = 1;
+    while (top) { const i = stack[--top], x = i % w; px.push(i); if (px.length > max) break; for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < n && !seen[j] && ok(j)) { seen[j] = 1; stack[top++] = j; } }
+    return px;
+  }
+  // 和地圖比較：diff = 跟地圖不同，mov = 跟 0.13 秒前不同（真的在動）
+  compare(d, t) {
+    const { w, h, n, bg, diff, mov, age, lab, gain } = this;
+    if (!this.mapN) { for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) bg[i * 3 + c] = d[i * 4 + c]; this.mapN = 1; this.gain = [1, 1, 1]; age.fill(0); this.sh = [0, 0]; }
+    // 手機輕微晃動：找出整張畫面平移了多少
+    const P = []; for (let y = 10; y < h - 10; y += 7) for (let x = 10 + y % 5; x < w - 10; x += 6) { const i = y * w + x; if (!lab[i] && Math.abs(bg[i * 3 + 1] - bg[i * 3 + 4]) + Math.abs(bg[i * 3 + 1] - bg[(i + w) * 3 + 1]) > 24) P.push(i); }
+    if (P.length > 40) {
+      const cost = (X, Y) => { let s = 0; for (const i of P) s += Math.min(40, Math.abs(d[(i + Y * w + X) * 4 + 1] / gain[1] - bg[i * 3 + 1])); return s; };
+      let [X, Y] = this.sh, best = cost(X, Y) * .97; for (let go = 0; go < 6; go++) { let q = null; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const x = X + a, y = Y + b; if (Math.abs(x) > 8 || Math.abs(y) > 8) continue; const c = cost(x, y); if (c < best) { best = c; q = [x, y]; } } if (!q) break; [X, Y] = q; } this.sh = [X, Y];
+    }
+    const off = this.sh[1] * w + this.sh[0], G = [[], [], []];
+    for (let i = 9; i < n; i += 41) { const j = i - off; if (j >= 0 && j < n && !lab[i]) for (let c = 0; c < 3; c++) if (bg[j * 3 + c] > 15 && d[i * 4 + c] < 250) G[c].push(d[i * 4 + c] / bg[j * 3 + c]); }
+    for (let c = 0; c < 3; c++) if (G[c].length > 60) { G[c].sort((x, y) => x - y); gain[c] += .5 * (Math.max(.4, Math.min(2.5, G[c][G[c].length >> 1])) - gain[c]); }
+    const past = this.old.find(o => t - o.t <= 170) || this.old[0], po = past ? (this.sh[1] - past.sh[1]) * w + this.sh[0] - past.sh[0] : 0, th = 64 / this.sens;
     for (let i = 0; i < n; i++) {
-      const R = d[i * 4] / g0, G = d[i * 4 + 1] / g1, B = d[i * 4 + 2] / g2, y = R + G + B + 6;
-      const R0 = bg[i * 3], G0 = bg[i * 3 + 1], B0 = bg[i * 3 + 2], y0 = R0 + G0 + B0 + 6, q = y / y0;
-      const cr = R / y, cb = B / y, dc = (Math.abs(cr - R0 / y0) + Math.abs(cb - B0 / y0) + Math.abs(G / y - G0 / y0)) * 1.5;
-      // 亮度略降、顏色不變 = 影子，不算車
-      tmp[i] = q < lo || q > hi || (dc > ct && y > 90) ? 1 : 0;
-      const a = Math.max(0, Math.min(11, (cr - .2) * 40 | 0)), b = Math.max(0, Math.min(11, (cb - .1) * 34 | 0));
-      bin[i] = (Math.min(3, y / 170 | 0)) * 144 + a * 12 + b;
+      const R = d[i * 4], Gn = d[i * 4 + 1], B = d[i * 4 + 2], j = i - off, r0 = R / gain[0], g0 = Gn / gain[1], b0 = B / gain[2]; let v = 0;
+      if (j > w && j < n - w) { v = 999; for (const q of [j, j - 1, j + 1, j - w, j + w]) { const a = r0 - bg[q * 3], b = g0 - bg[q * 3 + 1], c = b0 - bg[q * 3 + 2], e = .8 * (Math.abs(a) + Math.abs(b) + Math.abs(c) + Math.abs(a - b) + Math.abs(c - b)); // 色差加重，淺綠車在木地板上才看得出來
+        if (e < v) v = e; if (v < 30) break; } }
+      diff[i] = v > th ? 1 : 0; const o = i - po; mov[i] = past && o >= 0 && o < n && Math.abs(R - past.d[o * 3]) + Math.abs(Gn - past.d[o * 3 + 1]) + Math.abs(B - past.d[o * 3 + 2]) > 50 ? 1 : 0;
+      if (j < 0 || j >= n) continue;
+      // 地圖跟著更新：車開走後露出的地板、被移動後靜止的東西，都會併入地圖
+      if (lab[i]) age[j] = 0; else if (!diff[i]) { age[j] = 0; if (!this.sh[0] && !this.sh[1]) for (let c = 0; c < 3; c++) bg[j * 3 + c] += .03 * (d[i * 4 + c] / gain[c] - bg[j * 3 + c]); }
+      else if (mov[i]) age[j] = 0; else if (++age[j] > 14) { for (let c = 0; c < 3; c++) bg[j * 3 + c] = d[i * 4 + c] / gain[c]; age[j] = 0; }
     }
-    fg.fill(0);
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x, s = tmp[i - w - 1] + tmp[i - w] + tmp[i - w + 1] + tmp[i - 1] + tmp[i] + tmp[i + 1] + tmp[i + w - 1] + tmp[i + w] + tmp[i + w + 1];
-      if (s >= 5) { fg[i] = 1; cnt++; }
-    }
-    this.fgRatio = cnt / n;
+    const D = new Uint8Array(n * 3); for (let i = 0; i < n; i++) { D[i * 3] = d[i * 4]; D[i * 3 + 1] = d[i * 4 + 1]; D[i * 3 + 2] = d[i * 4 + 2]; }
+    this.old.push({ t, d: D, sh: this.sh }); while (this.old.length > 1 && t - this.old[0].t > 170) this.old.shift();
   }
-  adapt(d) { // 地板慢慢跟著光線更新
-    const { n, bg, fg, lab, gain } = this, ok = this.cars.every(c => c && !c.lost);
-    for (let i = 0; i < n; i++) {
-      const k = !fg[i] ? .02 : ok && !lab[i] ? .004 : 0;
-      if (k) for (let c = 0; c < 3; c++) bg[i * 3 + c] += k * (d[i * 4 + c] / gain[c] - bg[i * 3 + c]);
-    }
+  // 這塊東西四周有多少比例是地板（或另一台車）；牆上、桌上的東西會很低
+  ring(px) {
+    const { w, h, kind, lab, tmp } = this; let a = 0, f = 0; for (const i of px) tmp[i] = 9;
+    for (const i of px) { const x = i % w, y = i / w | 0; for (const [dx, dy] of [[4, 0], [-4, 0], [0, 4], [0, -4]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (tmp[j] === 9) continue; a++; if (kind[j] || lab[j]) f++; } }
+    for (const i of px) tmp[i] = 0; return a ? f / a : 0;
   }
-  components(skip) {
-    const { w, n, fg, lab, seen, stack } = this, out = []; seen.fill(0);
+  // 會動的東西：連續幾格都在移動、而且真的換了位置，才認定是車
+  discover(t) {
+    const { w, h, n, seen, diff, mov, kind, lab } = this, C = [], ok = j => diff[j] && !lab[j], top = this.floorTop(); seen.fill(0);
     for (let s = 0; s < n; s++) {
-      if (!fg[s] || seen[s] || (skip && lab[s] === skip)) continue;
-      let top = 0; const px = []; stack[top++] = s; seen[s] = 1;
-      while (top) { const i = stack[--top]; px.push(i); for (const j of [i - 1, i + 1, i - w, i + w]) if (j >= 0 && j < n && fg[j] && !seen[j] && !(skip && lab[j] === skip)) { seen[j] = 1; stack[top++] = j; } }
-      if (px.length > n * .002) out.push(px);
+      if (seen[s] || !ok(s)) continue; let px = this.flood(s, ok, n * .2); if (px.length < n * .001 || px.length > n * .18) continue;
+      // 去掉殘影：地圖上原本不是地板、現在露出地板的部分，就是車子剛離開的位置
+      const [fr, fb, fy] = this.floor, off = this.sh[1] * w + this.sh[0], ghost = i => { if (!kind[i]) return false; const j = (i - off) * 3, y = this.bg[j] + this.bg[j + 1] + this.bg[j + 2] + 3; return Math.abs(this.bg[j] / y - fr) + Math.abs(this.bg[j + 2] / y - fb) > .08 || y < fy * .5 || y > fy * 1.6; };
+      const all = px.length; px = px.filter(i => !ghost(i)); if (px.length < all * .25) continue; const nf = px.filter(i => !kind[i]); if (nf.length > px.length * .3) px = nf;
+      let m = 0, edge = 0; for (const i of px) { m += mov[i]; const x = i % w; if (x < 2 || x > w - 3 || i < 2 * w || i > n - 2 * w) edge++; }
+      if (px.length < n * .001 || px.length > n * .13 || m < px.length * .25 || edge > 3) continue;
+      const p = this.fit(px, null); if (p.el > 5 || px.length < p.hl * p.hw * 1.4 || p.y < top || this.ring(px) < .7) continue; C.push({ px, p });
     }
-    return out.sort((a, b) => b.length - a.length);
+    C.sort((a, b) => b.px.length - a.px.length); this.cand = (this.cand || []).filter(c => t - c.t < 200);
+    for (const { px, p } of C.slice(0, 4)) {
+      let c = this.cand.find(c => c.t < t && Math.hypot(c.x - p.x, c.y - p.y) < p.hl * 1.3); if (!c) { c = { x0: p.x, y0: p.y, n: 0 }; this.cand.push(c); }
+      c.n++; c.t = t; c.x = p.x; c.y = p.y; c.px = px; c.p = p;
+    }
+    const hit = this.cand.find(c => c.t === t && c.n >= 4 && Math.hypot(c.x - c.x0, c.y - c.y0) > c.p.hl * 1.3 && c.n >= 4); if (!hit) return;
+    const H = hit.px, like = k => this.hist[k] ? this.match(k, H) : -9, free = [0, 1].filter(k => !this.cars[k].on || this.cars[k].lost > 6 || (!this.cars[k].moved && !this.cars[k].pin)); if (!free.length) return;
+    // 優先還給追丟的同色車，其次空位，最後才取代還沒動過的猜測
+    const val = k => { const c = this.cars[k]; return c.moved && c.lost > 6 ? (like(k) > .2 ? 9 : -5) : !c.on ? 5 + like(k) / 3 : c.lost > 6 ? 4 : -Math.abs(c.M); };
+    const k = free.sort((a, b) => val(b) - val(a))[0], c = this.cars[k]; if (val(k) === -5) return;
+    if (!c.moved) { c.lost = 99; c.on = false; if (!c.fixed) c.name = null; } for (let i = 0; i < n; i++) if (lab[i] === k + 1) lab[i] = 0;
+    this.place(k, H, t); this.px[k] = H; c.moved = true; this.cand = null;
+  }
+  match(k, px) { const H = this.hist[k], O = this.hist[1 - k]; let s = 0; for (const i of px) { const b = this.bin[i]; s += Math.max(-2, Math.min(2, Math.log((H[b] + .0004) / (Math.max(this.fh[b], O ? O[b] * .7 : 0) + .0008)))); } return s / px.length; }
+  // 不靠移動：找地板上、不是地板色、四周大多是地板的整塊東西。k 有給 = 找回那台車；沒給 = 猜車
+  find(k) {
+    const { w, h, n, kind, seen, lab } = this, c = k == null ? null : this.cars[k], ok = j => !kind[j] && !lab[j], out = [], top = this.floorTop() * w; seen.fill(0);
+    for (let s = top; s < n; s++) {
+      if (seen[s] || !ok(s)) continue; const px = this.flood(s, ok, n * .15), m = px.length; if (m < n * .0012 || m > n * .13) continue;
+      let edge = 0, df = 0; for (const i of px) { const x = i % w, y = i / w | 0; if (x < 2 || y < 2 || x > w - 3 || y > h - 3) edge++; df += this.diff[i]; }
+      const rg = this.ring(px); if (rg < .8 || (!c && (edge > 3 || m > n * .06)) || (c && c.moved && df < m * .4)) continue;
+      const p = this.fit(px, null), fill = m / (4 * p.hl * p.hw); if (fill < .4 || p.el > 4.5 || p.y * w < top) continue;
+      if (c) { if (m < c.M * .2 || m > c.M * 4) continue; const q = this.match(k, px); if (q > .3) out.push([q * Math.min(1, m / c.M), px]); } else out.push([m * rg ** 3 * fill, px]);
+    }
+    return out.sort((a, b) => b[0] - a[0]).map(q => q[1]);
+  }
+  place(k, px, t) {
+    const c = this.cars[k], p = this.fit(px, c.on ? c.a : null);
+    Object.assign(c, { x: p.x, y: p.y, a: p.a, L: p.hl, B: p.hw, M: p.m, vx: 0, vy: 0, lost: 0, on: true, log: [], t });
+    Object.assign(c, { ax: p.x, ay: p.y, since: null, still: t, run: 0, dir: 0 });
+    for (const i of px) this.lab[i] = k + 1; this.learn(k, px);
+  }
+  // 手動點車：從點到的位置往外找不是地板的整塊
+  teach(x, y, t) {
+    const { w, h, kind, seen, n } = this; let s = -1, bd = 1e9; x |= 0; y |= 0;
+    for (let Y = Math.max(0, y - 8); Y < Math.min(h, y + 9); Y++) for (let X = Math.max(0, x - 8); X < Math.min(w, x + 9); X++) { const i = Y * w + X, q = (X - x) ** 2 + (Y - y) ** 2; if (!kind[i] && q < bd) { bd = q; s = i; } }
+    if (s < 0) return -1; seen.fill(0); const px = this.flood(s, j => !kind[j], n * .15); if (px.length < n * .0008 || px.length > n * .13) return -1;
+    const cx = [0, 1].map(k => px.some(i => this.lab[i] === k + 1)); // 點到哪台就換哪台，否則先填空位、再換沒動過的
+    const v = k => cx[k] ? 9 : !this.cars[k].on ? 5 : !this.cars[k].moved && !this.cars[k].pin ? 3 : this.cars[k].lost > 6 ? 2 : 0, k = v(1) > v(0) ? 1 : 0;
+    const c = this.cars[k]; for (let i = 0; i < n; i++) if (this.lab[i] === k + 1) this.lab[i] = 0;
+    Object.assign(c, { lost: 99, on: false, moved: false, pin: true, name: c.fixed ? c.name : null }); this.place(k, px, t); this.px[k] = px; return k;
+  }
+  // 車子的主要顏色，用來取隊名
+  color(k, d) {
+    const v = {}; let m = 0;
+    for (const i of this.px[k]) {
+      const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], M = Math.max(r, g, b), q = Math.min(r, g, b), s = M ? (M - q) / M : 0, H = M === q ? 0 : (M === r ? (g - b) / (M - q) + 6 : M === g ? (b - r) / (M - q) + 2 : (r - g) / (M - q) + 4) * 60 % 360;
+      const blue = H > 180 && H < 260; let z;
+      if (M < 85) z = 'k'; else if (s < (blue ? .42 : .24)) z = M > 150 ? 'w' : 's'; else z = H < 14 || H > 340 ? 'r' : H < 40 ? 'o' : H < 66 ? 'y' : H < 170 ? 'g' : H < 260 ? 'b' : 'p';
+      v[z] = (v[z] || 0) + (z === 'k' ? .35 : z === 's' ? .5 : 1); m++;
+    }
+    return m ? Object.keys(v).sort((a, b) => v[b] - v[a])[0] : null;
   }
   fit(px, prev) {
     const w = this.w, m = px.length; let sx = 0, sy = 0, xx = 0, yy = 0, xy = 0;
@@ -76,94 +153,71 @@ class Tracker {
     const [u0, u1] = lim(U), [v0, v1] = lim(V), u = (u0 + u1) / 2, v = (v0 + v1) / 2;
     return { x: sx + u * c - v * s, y: sy + u * s + v * c, a, hl: (u1 - u0 + 1) / 2, hw: (v1 - v0 + 1) / 2, el, m, u0, u1 };
   }
-  learn(k, px) {
-    const H = new Float32Array(576);
-    for (const i of px) { const b = this.bin[i], q = b % 144, x = q % 12, y = q / 12 | 0, l = b - q; for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) if (x + dx >= 0 && x + dx < 12 && y + dy >= 0 && y + dy < 12) H[l + (y + dy) * 12 + x + dx] += dx || dy ? .07 : .44; }
-    for (let i = 0; i < 576; i++) H[i] = H[i] / px.length + .0008;
-    this.hist[k] = H;
-  }
-  greenness(px, d) { let s = 0, t = 1; for (const i of px) { const R = d[i * 4] / this.gain[0], G = d[i * 4 + 1] / this.gain[1], B = d[i * 4 + 2] / this.gain[2]; s += G - (R + B) / 2; t += G; } return s / t; }
-  profile(px, p, d) { // 沿車身 12 格的明暗與顏色，用來分辨車頭車尾
-    const s = new Float32Array(24), k = new Float32Array(12), c = Math.cos(p.a), q = Math.sin(p.a);
-    for (const i of px) { const u = ((i % this.w - p.x) * c + ((i / this.w | 0) - p.y) * q) / p.hl, b = Math.max(0, Math.min(11, (u + 1) * 6 | 0)); const G = d[i * 4 + 1] / this.gain[1]; s[b] += G; s[b + 12] += d[i * 4 + 2] / this.gain[2] - G; k[b]++; }
-    for (let b = 0; b < 12; b++) { s[b] /= k[b] || 1; s[b + 12] /= k[b] || 1; } return s;
-  }
-  // 比賽前：找出兩台車並分辨白、綠
-  detect(d, t) {
-    this.segment(d); this.lab.fill(0);
-    const cs = this.components().filter(p => p.length < this.n * .3).slice(0, 2);
-    if (cs.length < 2 || cs[1].length < cs[0].length * .25) { this.cars = [null, null].map((_, k) => this.cars[k] && t - this.cars[k].t < 400 ? this.cars[k] : null); return false; }
-    if (this.greenness(cs[0], d) > this.greenness(cs[1], d)) cs.reverse();
-    cs.forEach((px, k) => {
-      const o = this.cars[k], p = this.fit(px, o ? o.a : null), near = o && Math.hypot(o.x - p.x, o.y - p.y) < p.hl * 1.5;
-      this.cars[k] = { ...p, t, L: p.hl, B: p.hw, M: p.m, headSet: !!(near && o.headSet), lost: 0, L0: p.hl, B0: p.hw, vx: 0, vy: 0, log: [], since: null, still: t, amb: 0, prof: this.profile(px, p, d) };
-      for (const i of px) this.lab[i] = k + 1; this.learn(k, px);
-    });
-    return true;
-  }
-  setHead(k, x, y) { const c = this.cars[k]; if (!c) return; if ((x - c.x) * Math.cos(c.a) + (y - c.y) * Math.sin(c.a) < 0) this.flip(c); c.headSet = true; c.amb = 0; }
-  flip(c) { c.a += Math.PI; const p = c.prof, q = new Float32Array(24); for (let i = 0; i < 12; i++) { q[i] = p[11 - i]; q[i + 12] = p[23 - i]; } c.prof = q; }
   track(d, t) {
-    this.segment(d);
-    const { w, h, fg, lab, bin, cars, hist } = this, dt = Math.min(.2, (t - (this.last || t)) / 1000); this.last = t;
+    this.classify(d); this.compare(d, t);
+    const { w, h, n, diff, fg, lab, bin, cars, hist, tmp, fh } = this, dt = Math.min(.2, (t - (this.last || t)) / 1000); this.last = t;
     lab.fill(0);
-    const pr = cars.map(c => ({ x: c.x + c.vx * dt, y: c.y + c.vy * dt, c: Math.cos(c.a), s: Math.sin(c.a), g: c.lost > 6 ? -1 : c.L * .35 + Math.hypot(c.vx, c.vy) * dt * .6 + c.lost * c.L * .1 }));
-    let touching = null;
-    for (let it = 0; it < 2; it++) {
-      const px = [[], []], out = [0, 0];
-      let x0 = w, x1 = 0, y0 = h, y1 = 0;
-      pr.forEach((p, k) => { if (p.g < 0) return; const R = cars[k].L + cars[k].B + p.g; x0 = Math.min(x0, p.x - R); x1 = Math.max(x1, p.x + R); y0 = Math.min(y0, p.y - R); y1 = Math.max(y1, p.y + R); });
-      x0 = Math.max(0, x0 | 0); y0 = Math.max(0, y0 | 0); x1 = Math.min(w - 1, x1 | 0); y1 = Math.min(h - 1, y1 | 0);
-      if (it) lab.fill(0);
+    const pr = cars.map(c => ({ x: c.x + c.vx * dt, y: c.y + c.vy * dt, c: Math.cos(c.a), s: Math.sin(c.a), g: c.lost > 6 ? -1 : c.L * .35 + 1 + Math.hypot(c.vx, c.vy) * dt * .6 + c.lost * c.L * .1 }));
+    const act = pr.filter(p => p.g >= 0).length; let x0 = w, x1 = 0, y0 = h, y1 = 0;
+    pr.forEach((p, k) => { if (p.g < 0) return; const R = cars[k].L + cars[k].B + p.g; x0 = Math.min(x0, p.x - R); x1 = Math.max(x1, p.x + R); y0 = Math.min(y0, p.y - R); y1 = Math.max(y1, p.y + R); });
+    x0 = Math.max(1, x0 | 0); y0 = Math.max(1, y0 | 0); x1 = Math.min(w - 2, x1 | 0); y1 = Math.min(h - 2, y1 | 0);
+    // 比起地板更像車的像素才留下
+    const H0 = cars[0].lost > 6 ? null : hist[0], H1 = cars[1].lost > 6 ? null : hist[1]; fg.fill(0);
+    if (act) {
+      for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) { const i = y * w + x, b = bin[i], p = Math.max(H0 ? H0[b] : 0, H1 ? H1[b] : 0); tmp[i] = p > .0012 && (p > fh[b] * 1.6 || diff[i] && p > fh[b] * .7) ? 1 : 0; }
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * w + x; if (tmp[i - w - 1] + tmp[i - w] + tmp[i - w + 1] + tmp[i - 1] + tmp[i] + tmp[i + 1] + tmp[i + w - 1] + tmp[i + w] + tmp[i + w + 1] >= 5) fg[i] = 1; }
+    }
+    for (let it = 0; it < 2 && act; it++) {
+      const px = [[], []], out = [0, 0]; if (it) lab.fill(0);
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         const i = y * w + x; if (!fg[i]) continue;
         for (let k = 0; k < 2; k++) { const p = pr[k], X = x - p.x, Y = y - p.y; out[k] = p.g < 0 ? 1e9 : Math.max(0, Math.abs(X * p.c + Y * p.s) - cars[k].L, Math.abs(-X * p.s + Y * p.c) - cars[k].B); }
         const in0 = out[0] <= pr[0].g, in1 = out[1] <= pr[1].g; if (!in0 && !in1) continue;
-        const p0 = hist[0][bin[i]], p1 = hist[1][bin[i]];
+        const p0 = (H0 ? H0[bin[i]] : 0) + .0008, p1 = (H1 ? H1[bin[i]] : 0) + .0008;
         let k; if (in0 && in1) { const col = Math.max(-2.2, Math.min(2.2, Math.log(p0 / p1))); k = out[0] / (cars[0].L * .15) - col <= out[1] / (cars[1].L * .15) ? 0 : 1; } else { k = in0 ? 0 : 1; if (out[k] > cars[k].L * .06 && (k ? p0 / p1 : p1 / p0) > 3) continue; }
-        // 不像這台車的顏色、又落在車身外（手、腳）就忽略
-        if (out[k] > cars[k].L * .12 && hist[k][bin[i]] < .0015) continue;
+        if (out[k] > cars[k].L * .12 && (k ? p1 : p0) < .0025) continue; // 顏色不像、又在車身外（手、腳、雜物）
+        // 動過的車：跟地圖一樣的像素不算車，除非在車框內而且顏色明顯
+        if (cars[k].moved && !diff[i] && (out[k] > 0 || (k ? p1 : p0) < fh[bin[i]] * 5)) continue;
         lab[i] = k + 1; px[k].push(i);
       }
       this.px = px;
-      for (let k = 0; k < 2; k++) if (pr[k].g >= 0 && px[k].length > cars[k].M * .25) { const f = this.fit(px[k], cars[k].a); Object.assign(pr[k], { x: f.x, y: f.y, c: Math.cos(f.a), s: Math.sin(f.a), f }); } else pr[k].f = null;
+      for (let k = 0; k < 2; k++) if (pr[k].g >= 0 && px[k].length > Math.max(12, cars[k].M * .25)) { const f = this.fit(px[k], cars[k].a); Object.assign(pr[k], { x: f.x, y: f.y, c: Math.cos(f.a), s: Math.sin(f.a), f }); } else pr[k].f = null;
     }
-    const near = Math.hypot(cars[0].x - cars[1].x, cars[0].y - cars[1].y) < (cars[0].L + cars[1].L) * 1.15;
+    const both = cars.every(c => c.lost <= 6), near = both && Math.hypot(cars[0].x - cars[1].x, cars[0].y - cars[1].y) < (cars[0].L + cars[1].L) * 1.15;
     for (let k = 0; k < 2; k++) {
-      const c = cars[k]; let f = pr[k].f;
-      if (!f && ++c.lost > 6) { f = this.reacquire(k, d); if (f) { c.amb = 12; c.vote = 0; c.log = []; c.x = f.x; c.y = f.y; } }
-      if (!f) { c.vx *= .6; c.vy *= .6; continue; }
-      const again = c.lost > 6; c.lost = 0;
-      // 貼在一起時車身可能被擋，尺寸不更新，並以車頭端對齊
-      if (near && f.hl < c.L * .85) { f.x = c.x + (f.x - c.x) * .7; f.y = c.y + (f.y - c.y) * .7; }
-      if (dt > 0 && !again) { c.vx += .5 * ((f.x - c.x) / dt - c.vx); c.vy += .5 * ((f.y - c.y) / dt - c.vy); }
-      c.x = f.x; c.y = f.y; c.a = f.a;
-      if (!near) { const r = again ? .4 : .08; const lim = (v, z) => Math.max(z * .5, Math.min(z * 1.8, v)); c.L += r * (lim(Math.min(f.hl, c.L * 1.3), c.L0) - c.L); c.B += r * (lim(Math.min(f.hw, c.B * 1.3), c.B0) - c.B); c.M += r * (f.m - c.M); }
-      const pf = this.profile(this.px[k], { ...c, hl: f.hl }, d);
-      if (c.amb > 0) { // 追丟後找回來，用外觀重新確認車頭
-        let e = 0; for (let i = 0; i < 24; i++) { const j = i < 12 ? 11 - i : 35 - i; e += (pf[i] - c.prof[j]) ** 2 - (pf[i] - c.prof[i]) ** 2; }
-        c.vote += e; if (!--c.amb && c.vote < 0) { c.a += Math.PI; }
-      } else if (!near) for (let i = 0; i < 24; i++) c.prof[i] += .02 * (pf[i] - c.prof[i]);
-      this.motion(c, t);
+      const c = cars[k], f = pr[k].f;
+      if (!f) { c.vx *= .6; c.vy *= .6; c.speed *= .8; if (++c.lost > 6 && c.on && this.f % 3 === 0) { const px = this.find(k)[0]; if (px) { this.place(k, px, t); this.px[k] = px; } } continue; }
+      let df = 0; for (const i of this.px[k]) df += diff[i]; c.same = c.moved && df < f.m * .4 ? (c.same || 0) + 1 : 0; // 動過的車一定跟地圖不同，否則是跟錯東西
+      if (c.same > 5 || f.hl > Math.max(w, h) * .3 || f.m > n * .15) { c.lost = 7; continue; } // 框失控就重找
+      c.lost = 0;
+      if (near && f.hl < c.L * .85) { f.x = c.x + (f.x - c.x) * .7; f.y = c.y + (f.y - c.y) * .7; } // 被擋住一部分
+      if (dt > 0) { c.vx += .5 * ((f.x - c.x) / dt - c.vx); c.vy += .5 * ((f.y - c.y) / dt - c.vy); }
+      const mx = f.x - c.x, my = f.y - c.y; c.x = f.x; c.y = f.y; c.a = f.a;
+      if (!near) { // 斜拍時遠近大小會變，慢慢跟
+        const r = .15, g = (v, z) => z + r * (Math.max(z * .7, Math.min(z * 1.3, v)) - z); c.L = g(f.hl, c.L); c.B = g(f.hw, c.B); c.M = g(f.m, c.M);
+        if (this.f % 4 === 0 && f.m > c.M * .7) { const q = this.px[k].filter(i => { const p = this.local(c, i % w, i / w | 0); return Math.abs(p.u) < .9 && Math.abs(p.v) < .9; }); if (q.length > 20) this.learn(k, q, .03); }
+      }
+      this.motion(c, t, mx, my, f.el, this.px[k]);
     }
-    if (cars.every(c => !c.lost)) touching = this.contact();
-    this.adapt(d);
-    return touching;
+    // 猜的東西不見了、或車子不見超過 3 秒：空出位置，等下一個會動的東西
+    for (const c of cars) if (c.on && c.lost > (c.moved ? 90 : 12)) Object.assign(c, { on: false, moved: false, pin: false, name: c.fixed ? c.name : null });
+    if (cars.some(c => !c.on) && this.f % 5 === 0 && this.f > 6) for (const px of this.find()) { const k = cars.findIndex(c => !c.on); if (k < 0) break; this.place(k, px, t); this.px[k] = px; }
+    if (cars.some(c => !c.moved || c.lost > 6)) this.discover(t);
+    for (let k = 0; k < 2; k++) if (cars[k].on && !cars[k].lost && (!cars[k].name || (!cars[k].fixed && this.f % 20 === 0))) cars[k].name = this.color(k, d);
+    return both && cars.every(c => !c.lost) ? this.contact() : null;
   }
-  motion(c, t) {
-    c.log.push({ t, x: c.x, y: c.y }); while (c.log.length > 2 && t - c.log[0].t > 220) c.log.shift();
-    const o = c.log[0], s = t - o.t > 60 ? Math.hypot(c.x - o.x, c.y - o.y) / (t - o.t) * 1000 / (2 * c.L) : 0;
-    c.speed = s; // 單位：每秒幾個車身長
-    if (s > .3) { c.still = null; if (c.since == null) c.since = o.t; } else if (s < .18) { c.still ??= t; if (t - c.still > 180) c.since = null; }
-  }
-  reacquire(k, d) {
-    let best = null, bs = .15;
-    for (const px of this.components(2 - k)) {
-      const c = this.cars[k]; if (px.length < c.M * .4 || px.length > c.M * 1.7) continue;
-      let s = 0; for (const i of px) s += Math.max(-3, Math.min(3, Math.log(this.hist[k][this.bin[i]] / this.hist[1 - k][this.bin[i]]))); s /= px.length;
-      if (s > bs) { bs = s; best = px; }
-    }
-    if (!best) return null; for (const i of best) this.lab[i] = k + 1; this.px[k] = best; return this.fit(best, this.cars[k].a);
+  motion(c, t, mx, my, el, px) {
+    c.log.push({ t, x: c.x, y: c.y }); while (c.log.length > 2 && t - c.log[0].t > 160) c.log.shift();
+    // 用面積換算車身長度：車子開遠變小，速度和距離仍以「幾個車身」計算
+    c.S = Math.sqrt(c.L * c.B) * 2.9;
+    const o = c.log[0], X = c.x - o.x, Y = c.y - o.y, dt = (t - o.t) / 1000, s = dt > .06 ? Math.hypot(X, Y) / dt / c.S : 0;
+    c.speed = s; c.wx = dt > .06 ? X / dt / c.S : 0; c.wy = dt > .06 ? Y / dt / c.S : 0; // 每秒幾個車身
+    if (s > .3) { c.still = null; if (c.since == null) c.since = o.t; } else if (s < .18) { c.still ??= t; if (t - c.still > 180) { c.since = null; c.run = 0; c.dir = 0; } }
+    // 車身在畫面上太短、看不出方向時，用行進方向
+    if (el < 1.25 && s > .8) { let q = Math.atan2(Y, X); if (Math.cos(q - c.a) < 0) q += Math.PI; c.a += .15 * Math.atan2(Math.sin(q - c.a), Math.cos(q - c.a)); }
+    // 助跑距離：同一方向連續開了幾個車身，換檔（前進／倒退）就重新累計
+    const g = Math.sign(X * Math.cos(c.a) + Y * Math.sin(c.a)); if (s > .3) { if (g !== c.dir) { c.dir = g; c.run = 0; } c.run += Math.hypot(mx, my) / c.S; }
+    if (!c.moved && this.f % 3 === 0 && Math.hypot(c.x - c.ax, c.y - c.ay) > c.L * .7) { let m = 0; for (const i of px) m += this.mov[i]; if (m > px.length * .2) c.moved = true; }
   }
   local(c, x, y) { const X = x - c.x, Y = y - c.y, a = Math.cos(c.a), b = Math.sin(c.a); return { u: (X * a + Y * b) / c.L, v: (-X * b + Y * a) / c.B }; }
   contact() {
@@ -187,13 +241,14 @@ class Tracker {
   }
 }
 
-// 裁判：把每次接觸變成 0 或 1 分
+// 裁判：判斷每次撞擊是誰打到誰、力道多大
 class Referee {
-  constructor() { this.zone = .66; this.reset(); }
+  constructor() { this.zone = .62; this.power = 1; this.reset(); }
   reset() { this.c = null; this.sep = 0; this.hist = []; this.ds = []; this.nearP = null; }
-  // 回傳 {who:0|1|null, headOn, x, y} 或 null
+  // 回傳 {who:攻擊方 0|1|null, dmg, speed, run, headOn, x, y} 或 null
   update(tr, touch, t) {
-    const snap = { t, m: tr.cars.map(c => ({ since: c.since, speed: c.speed || 0 })) };
+    const [A, B] = tr.cars, D = Math.hypot(A.x - B.x, A.y - B.y) || 1, ux = (B.x - A.x) / D, uy = (B.y - A.y) / D;
+    const snap = { t, m: tr.cars.map((c, k) => ({ since: c.since, run: c.run, speed: c.speed || 0, ap: ((c.wx || 0) * ux + (c.wy || 0) * uy) * (k ? -1 : 1) })) };
     this.hist.push(snap); while (t - this.hist[0].t > 600) this.hist.shift();
     if (!touch) return null;
     let res = null;
@@ -202,33 +257,39 @@ class Referee {
     if (touch.p && !touch.hit && (!this.nearP || t - this.nearP.t > 75 || touch.gap <= this.nearP.gap)) this.nearP = { ...touch, t };
     if (!this.c && this.nearP && t - this.nearP.t < 75 && ds.length > 3) {
       const now = ds.at(-1), a = ds.findLast(q => t - q.t >= 30) || ds[0], b = ds.findLast(q => a.t - q.t >= 60) || ds[0];
-      if (a.t > b.t && b.D < 5) { const v0 = (a.D - b.D) / (a.t - b.t) * 1000, v1 = (now.D - a.D) / (now.t - a.t) * 1000; const step = -v0 * (now.t - ds.at(-2).t) / 1000 * this.nearP.S; if (v0 < -.5 && v1 > v0 * .1 && this.nearP.gap <= this.nearP.R + 1 + step * 1.1) touch = { ...this.nearP, hit: true, sure: true }; }
+      if (a.t > b.t && b.D < 5) { const v0 = (a.D - b.D) / (a.t - b.t) * 1000, v1 = (now.D - a.D) / (now.t - a.t) * 1000, step = -v0 * (now.t - ds.at(-2).t) / 1000 * this.nearP.S; if (v0 < -.5 && v1 > v0 * .1 && this.nearP.gap <= this.nearP.R + 1 + step * 1.1) touch = { ...this.nearP, hit: true, sure: true }; }
     }
     if (touch.hit) {
       this.sep = 0;
-      if (!this.c) { const b = this.hist.filter(q => q.t <= t - 30); this.c = { n: 0, u: [0, 0], v: [0, 0], dot: Math.cos(tr.cars[0].a - tr.cars[1].a), x: 0, y: 0, pre: b.at(-1) || snap, win: b.slice(-8) }; }
-      const c = this.c; if (!c.done) { c.n++; c.x = touch.x; c.y = touch.y; touch.p.forEach((p, k) => { c.u[k] += p.u; c.v[k] += Math.abs(p.v); }); if (c.n >= 3 || touch.sure) res = this.judge(); }
+      if (!this.c) { const b = this.hist.filter(q => q.t <= t - 20 && q.t > t - 330); this.c = { n: 0, u: [0, 0], v: [0, 0], dot: Math.cos(A.a - B.a), x: 0, y: 0, rate: this.rate(t), win: b.length ? b : [snap] }; }
+      const c = this.c; if (!c.done) { if (c.n < 3) { c.n++; c.x = touch.x; c.y = touch.y; touch.p.forEach((p, k) => { c.u[k] += Math.abs(p.u); c.v[k] += Math.abs(p.v); }); } if (touch.sure || (c.n >= 3 && this.stopped(t))) res = this.judge(tr); }
     } else if (this.c) {
-      if (!this.c.done && this.c.n >= 1) res = this.judge();
-      if (touch.near) this.sep = 0; else { this.sep ||= t; if (t - this.sep > 300 || !this.c.done) { if (this.c.done) for (const k of tr.cars) if (k.since != null) k.since = this.sep; this.c = null; this.sep = 0; } }
+      if (!this.c.done && this.stopped(t)) res = this.judge(tr);
+      if (touch.near) this.sep = 0; else { this.sep ||= t; if (t - this.sep > 300 || !this.c.done) { this.c = null; this.sep = 0; } }
     }
     return res;
   }
-  // 接觸點在車身前段才算車頭；兩台都在前段時，朝向相對 = 對撞，否則撞到對方側面的那台算車頭
-  static heads(u, v, dot, zone = .72) {
+  rate(t) { const q = this.ds, a = q.findLast(e => t - e.t >= 25) || q[0], b = q[0]; return a.t > b.t && b.D < 5 ? (a.D - b.D) / (a.t - b.t) * 1000 : 0; }
+  // 斜拍時一台車從另一台後面開過去，畫面會重疊但其實沒撞到：兩車仍以原速互相接近就先不算
+  stopped(t) {
+    const q = this.ds, now = q.at(-1), a = q.findLast(e => t - e.t >= 60), b = this.c.rate; if (!a) return false;
+    return b > -.6 || (now.D - a.D) / (now.t - a.t) * 1000 > b * .6;
+  }
+  // 接觸點靠近車身兩端 = 用車頭或車尾撞。兩台都是端點時：方向平行 = 對撞，否則撞到對方側面的那台才是攻擊方
+  static ends(u, v, dot, zone = .72) {
     const h = u.map(q => q > zone);
-    if (h[0] && h[1] && dot > -.5) { const d = (u[0] - v[0]) - (u[1] - v[1]); if (Math.abs(d) > .15) h[d > 0 ? 1 : 0] = false; }
+    if (h[0] && h[1] && Math.abs(dot) < .5) { const d = (u[0] - v[0]) - (u[1] - v[1]); if (Math.abs(d) > .15) h[d > 0 ? 1 : 0] = false; }
     return h;
   }
-  judge() {
-    const c = this.c; c.done = true;
-    const head = Referee.heads(c.u.map(q => q / c.n), c.v.map(q => q / c.n), c.dot, this.zone);
-    const r = { x: c.x, y: c.y, u: c.u.map(q => q / c.n), v: c.v.map(q => q / c.n), headOn: head[0] && head[1], who: null };
-    if (r.headOn) { // 兩個車頭相撞：先開始移動的一方得分；幾乎同時就看誰快
-      const [a, b] = c.pre.m, sp = k => Math.max(0, ...c.win.map(q => q.m[k].speed));
-      if (a.since != null && b.since != null) r.who = Math.abs(a.since - b.since) > 100 ? (a.since < b.since ? 0 : 1) : (sp(0) >= sp(1) ? 0 : 1);
-      else if (a.since != null || b.since != null) r.who = a.since != null ? 0 : 1; else r.who = sp(0) >= sp(1) ? 0 : 1;
-    } else if (head[0]) r.who = 0; else if (head[1]) r.who = 1;
-    return r;
+  judge(tr) {
+    const c = this.c, u = c.u.map(q => q / c.n), v = c.v.map(q => q / c.n), end = Referee.ends(u, v, c.dot, this.zone); c.done = true;
+    // 撞擊前朝對方衝的速度，和這一趟的助跑距離
+    const ap = [0, 1].map(k => Math.max(0, ...c.win.map(q => q.m[k].ap))), run = [0, 1].map(k => Math.max(0, ...c.win.map(q => q.m[k].run)));
+    let who = ap[0] >= ap[1] ? 0 : 1; // 速度快的一方佔上風
+    if (!end[who] || ap[who] < .25) who = end[1 - who] && ap[1 - who] >= .25 ? 1 - who : null;
+    if (who == null && Math.max(...ap) > .8) who = ap[0] >= ap[1] ? 0 : 1; // 衝撞夠猛，斜著撞上也算
+    tr.cars.forEach(k => { k.run = 0; k.dir = 0; });
+    const dmg = who == null ? 0 : Math.round(Math.max(2, Math.min(30, (2 + 3 * ap[who] + 1.5 * Math.min(6, run[who])) * this.power)));
+    return { x: c.x, y: c.y, u, v, ap, headOn: end[0] && end[1] && ap[1 - (who ?? 0)] > .25, who, dmg, speed: who == null ? 0 : ap[who], run: who == null ? 0 : run[who] };
   }
 }

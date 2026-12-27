@@ -31,7 +31,7 @@ class Sim {
     const p = this.hits();
     if (p) {
       const [A, B] = this.cars;
-      if (!this.touch) this.events.push({ t: this.t, p: this.cars.map(c => this.loc(c, ...p)), dot: Math.cos(A.a - B.a) });
+      if (!this.touch) this.events.push({ t: this.t, p: this.cars.map(c => this.loc(c, ...p)), dot: Math.cos(A.a - B.a), ap: [A, B].map((c, k) => { const e = k ? A : B, d = Math.hypot(e.x - c.x, e.y - c.y); return c.v * (Math.cos(c.a) * (e.x - c.x) + Math.sin(c.a) * (e.y - c.y)) / d / (2 * this.L); }) });
       const d = Math.hypot(A.x - B.x, A.y - B.y) || 1, x = (A.x - B.x) / d, y = (A.y - B.y) / d;
       for (let i = 0; i < 30 && this.hits(); i++) { A.x += x; A.y += y; B.x -= x; B.y -= y; }
       if (!this.touch) for (const c of this.cars) { const nose = this.loc(c, ...p)[0] > 0; c.v *= -.2; c.mode = nose ? 'back' : 'roam'; c.tx = 100 + r() * (W - 200); c.ty = 100 + r() * (H - 200); c.w = (r() - .5) * 2; c.until = this.t + .7 + r() * .6; }
