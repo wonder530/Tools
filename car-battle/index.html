@@ -53,19 +53,25 @@ ul{list-style:none;margin:0;padding:0;display:flex;gap:8px;overflow-x:auto}
 li{flex:none;width:136px;background:#fff;border-radius:4px;overflow:hidden;font-size:14px}
 li.n{opacity:.6}li img{display:block;width:100%;height:84px;object-fit:cover}
 li div{padding:4px 8px;font-weight:700}li button{min-height:44px;width:100%;border:0;border-top:1px solid #0003;border-radius:0;font-size:14px;padding:0}
-/* 相機開啟後：畫面占滿整個螢幕，按鈕浮在下方 */
-.live{grid-template-rows:auto minmax(0,1fr)!important;grid-template-areas:"a t b" "s s s"!important}
-.live #panel{position:absolute;left:0;right:0;bottom:0;background:#d9bd94f2;max-height:70%}
-.live[data-p=run] #panel{left:auto;background:none;padding:0 max(12px,env(safe-area-inset-right)) 14px 0}
-.live[data-p=run] h1,.live[data-p=run] p{display:none}
-.live[data-p=run] button{background:#17120ccc;color:#fff;border-color:#fff8}
 @media(orientation:landscape) and (max-height:560px){
-#app{grid-template:minmax(0,1fr) auto minmax(0,1fr)/112px minmax(0,1fr) 250px;grid-template-areas:"a s p" "t s p" "b s p"}
-#panel{max-height:none}.team,#tb{grid-template-columns:minmax(0,1fr);align-content:center;text-align:center}#tb span{order:0;text-align:center}.team b{font-size:52px}
-.live{grid-template:auto minmax(0,1fr)/92px minmax(0,1fr) 92px!important;grid-template-areas:"a s b" "a s b"!important}
-.live #time{position:absolute;z-index:1;top:0;left:50%;transform:translateX(-50%);grid-area:s;background:#17120ccc;padding:2px 12px;border-radius:0 0 8px 8px}
-.live #flash{inset:auto 0 0;transform:translateY(101%)}.live #flash.on{transform:none}.live[data-p=ready] .in{grid-template-columns:minmax(0,1fr) auto;align-items:center}.live[data-p=ready] #sub{display:none}.live[data-p=ready] #panel{padding-block:8px}.live[data-p=ready] #acts{flex-wrap:nowrap}.live[data-p=ready] h1{font-size:17px}
-.live #clock{font-size:26px}.live #panel{left:92px;right:92px;max-height:80%}.live[data-p=run] #panel{left:auto;right:104px;padding-right:0}}
+#app{grid-template:minmax(0,1fr) auto minmax(0,1fr)/96px minmax(0,1fr) 250px;grid-template-areas:"a s p" "t s p" "b s p"}
+#panel{max-height:none}.team,#tb{grid-template-columns:minmax(0,1fr);align-content:center;text-align:center}#tb span{order:0;text-align:center}.team b{font-size:44px}}
+/* 相機開啟後：實際畫面占滿螢幕、完整不裁切；比分半透明浮在右上角 */
+#app.live{display:block;--r:max(10px,env(safe-area-inset-right));--l:max(0px,env(safe-area-inset-left))}
+.live #stage{position:absolute;inset:0 0 0 var(--l)}.live #cv{object-position:0 50%}
+.live :is(#ta,#tb,#time){position:absolute;z-index:1;right:var(--r);width:104px;padding:0;background:none;color:#fff;pointer-events:none;opacity:.78;text-shadow:0 0 3px #000,0 1px 5px #000}
+.live #time{top:max(6px,env(safe-area-inset-top));place-content:center end;text-align:right}.live #clock{font-size:24px}.live #phase{display:none}
+.live :is(#ta,#tb){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 6px}.live #ta{top:calc(max(6px,env(safe-area-inset-top)) + 30px)}.live #tb{top:calc(max(6px,env(safe-area-inset-top)) + 72px)}
+.live .team span{order:0;justify-self:end;text-align:center;font-size:13px;line-height:1.35;padding:0 6px;border-radius:3px;background:var(--c);color:var(--i);text-shadow:none;max-width:100%}
+.live .team b{font-size:30px;line-height:1}.live .bar{height:6px;border-width:1px;background:#0009}
+.live :is(#flash,#flash.on){inset:auto auto 14px 50%;border-radius:8px;padding:5px 16px;font-size:clamp(16px,4.6vw,24px);white-space:nowrap}.live #flash{transform:translate(-50%,70px)}.live #flash.on{transform:translate(-50%,0);opacity:.88}
+.live #panel{position:absolute;z-index:2;left:0;right:0;bottom:0;max-height:78%;background:#d9bd94f2}
+.live:is([data-p=ready],[data-p=run],[data-p=count]) #panel{background:none;pointer-events:none;padding:0 var(--r) 12px 12px}.live:is([data-p=ready],[data-p=run],[data-p=count]) button{pointer-events:auto;background:#17120ca6;color:#fff;border-color:#fff7;min-height:44px;font-size:15px;padding:0 12px}
+.live:is([data-p=ready],[data-p=run]) .row{justify-content:flex-end}.live[data-p=ready] button.go{flex:none;background:#17120ce6;border-color:#fff;font-size:18px;padding:0 20px}
+.live[data-p=ready] :is(h1,p){color:#fff;text-shadow:0 0 3px #000,0 1px 6px #000;text-align:right}.live[data-p=ready] h1{font-size:16px}.live[data-p=ready] p{font-size:14px}
+.live[data-p=ready] .in{max-width:none;gap:6px}.live[data-p=run] :is(h1,p){display:none}.live[data-p=run] .in{max-width:none}
+@media(orientation:landscape) and (max-height:560px){.live[data-p=ready] p{display:none}.live #flash{font-size:20px}}
+@media(orientation:portrait){.live #cv{object-position:50% 50%}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div id="app">
@@ -84,6 +90,8 @@ li div{padding:4px 8px;font-weight:700}li button{min-height:44px;width:100%;bord
    <p>手機架在固定的位置，斜拍就可以，不用清空背景。畫面裡會動的東西就會被當成車。</p>
    <p>血條：雙方從 100 開始，前進或倒車撞到對方都會扣對方的血。衝得越快、助跑越遠，扣越多（2 到 30）。對撞時速度快的一方贏，慢的扣血。血扣完或時間到就分出勝負。</p>
    <p>邊界：勾選後，車子開出畫面或高速撞上牆和家具，扣自己的血（3 到 20，看速度）；計分玩法則扣 1 分。</p>
+   <p>怎樣才算撞到：兩車貼近之後，速度或方向要突然改變才算；擦身而過、照原本路線開走的不算。看不清楚時寧可不算。</p>
+   <p>鏡頭放得越高、越往下拍，判定越準。貼著地板拍時，前車會擋住後車，遠的車也很小。</p>
    <p>計分：每撞到對方一次得 1 分。撞到後要先分開，下一次才會再算。</p>
    <div class="set">
     <label>畫面方向<select id="ori"><option value="landscape" selected>橫向</option><option value="portrait">直向</option><option value="any">跟著手機</option></select></label>
@@ -157,11 +165,11 @@ function setPhase(p) {
   if (p === 'ready') { left = dur * 1000; zero(); tr.cars.forEach(c => c.fixed = false); recBlob = null; if (src === 'file') vid.currentTime = 0; readyMsg(); }
   if (rec) try { if (p === 'pause') rec.pause(); else if (p === 'run' && rec.state === 'paused') rec.resume(); } catch {}
   if (src === 'file') { if (p === 'run') vid.play(); else vid.pause(); }
-  if (p === 'over') { verdict(); stopRec(); }
+  if (p === 'over') { verdict(); stopRec(); if (src !== 'demo' && tr?.low > .5) $('sub').textContent = '這場鏡頭太低，前車會擋住後車。架高一點往下拍，判定會準很多。'; }
   clock(); drawLog();
 }
 function readyMsg() {
-  const n = tr.cars.filter(c => c.on).length, m = n === 2 ? `找到${team[0].name}和${team[1].name}` : n ? '找到一台車' : '還沒看到車', s = n === 2 ? '框錯了沒關係，車子一動就會自動改正，也可以直接點畫面上的車。' : '可以直接開始，車子一動就會抓到。' + (src === 'cam' && innerHeight > innerWidth && $('ori').value === 'landscape' ? '把手機轉橫，場地可以拍得更大。' : '');
+  const n = tr.cars.filter(c => c.on).length, m = tr.low > .5 ? '鏡頭太低，架高往下拍會準很多' : n === 2 ? `找到${team[0].name}和${team[1].name}` : n ? '找到一台車' : '還沒看到車', s = n === 2 ? '框錯了沒關係，車子一動就會自動改正，也可以直接點畫面上的車。' : '可以直接開始，車子一動就會抓到。' + (src === 'cam' && innerHeight > innerWidth && $('ori').value === 'landscape' ? '把手機轉橫，場地可以拍得更大。' : '');
   if ($('msg').textContent !== m) $('msg').textContent = m; if ($('sub').textContent !== s) { $('sub').textContent = s; $('sub').hidden = false; }
 }
 function verdict() { $('msg').textContent = val[0] === val[1] ? `平手，${val[0]} 比 ${val[1]}` : `${team[val[0] > val[1] ? 0 : 1].name}獲勝，${Math.max(...val)} 比 ${Math.min(...val)}`; }
@@ -252,7 +260,7 @@ Promise.all(['w', 'g', 'f'].map(async k => { const i = new Image(); i.src = SPRI
 // ---------- 點畫面指定車子 ----------
 cv.addEventListener('pointerdown', e => {
   if (!tr || !['ready', 'run'].includes(phase)) return; const r = cv.getBoundingClientRect(), k = Math.min(r.width / cv.width, r.height / cv.height);
-  const x = (e.clientX - r.left - (r.width - cv.width * k) / 2) / k * small.width / cv.width, y = (e.clientY - r.top - (r.height - cv.height * k) / 2) / k * small.height / cv.height;
+  const x = (e.clientX - r.left - (r.width - cv.width * k) * (parseFloat(getComputedStyle(cv).objectPosition) || 0) / 100) / k * small.width / cv.width, y = (e.clientY - r.top - (r.height - cv.height * k) / 2) / k * small.height / cv.height;
   if (x < 0 || y < 0 || x >= small.width || y >= small.height || !tr.floor) return; if (tr.teach(x, y, last) >= 0) tone(880, .08);
 });
 
@@ -312,7 +320,7 @@ function frame(now) {
   clock(); g.drawImage(s, 0, 0, cv.width, cv.height);
   if (phase !== 'over') {
     const t0 = performance.now(), touch = tr.track(grab(s), src === 'file' && phase === 'run' ? 1e7 + vid.currentTime * 1000 : now); teams();
-    if (phase === 'ready' && res > 384 && ++cost[1] > 15) { cost[0] += performance.now() - t0; if (cost[1] === 55) { if (cost[0] / 40 > 24) { res = 384; sizeFor(vid.videoWidth, vid.videoHeight); } } }
+    if (phase === 'ready' && res > 384 && ++cost[1] > 15) { cost[0] += performance.now() - t0; if (cost[1] === 55) { const ms = cost[0] / 40, q = ms > 24 ? 384 : ms < 9 && src === 'cam' ? 640 : res; if (q !== res) { res = q; sizeFor(vid.videoWidth, vid.videoHeight); } } }
     // 準備與倒數時也持續追蹤，但不算撞擊
     tr.cars.forEach((c, k) => { if (c.on && !c.lost) trail[k].push([c.x, c.y]); if (trail[k].length > 20 || !c.on) trail[k].shift(); });
     if (phase === 'ready') readyMsg();
