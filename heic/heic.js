@@ -11,9 +11,11 @@ const isHeif=b=>String.fromCharCode(...b.subarray(4,8))==='ftyp'&&/hei|hev|mif1|
 // 廣色域（Display P3）照片要標明色域，否則顏色會偏淡
 const isP3=b=>{const s=new TextDecoder('latin1').decode(b.subarray(0,65536));return s.includes('D\0i\0s\0p\0l\0a\0y\0 \0P\0003')||s.includes('nclx\0\x0c')};
 const decode=buf=>new Promise((ok,no)=>{
-  const w=new Worker(new URL('worker.js',base));
-  w.onmessage=e=>{w.terminate();e.data.err?no(new Error(e.data.err)):ok(e.data)};
-  w.onerror=()=>{w.terminate();no(new Error('decoder unavailable'))};
+  // 由 blob 建立的 Worker 會繼承頁面的 CSP，解碼器同樣連不到外部網站
+  const u=URL.createObjectURL(new Blob([`self.LIB=${JSON.stringify(new URL('libheif-bundle.js',base).href)};importScripts(${JSON.stringify(new URL('worker.js',base).href)})`],{type:'text/javascript'}));
+  const w=new Worker(u);
+  w.onmessage=e=>{w.terminate();URL.revokeObjectURL(u);e.data.err?no(new Error(e.data.err)):ok(e.data)};
+  w.onerror=()=>{w.terminate();URL.revokeObjectURL(u);no(new Error('decoder unavailable'))};
   w.postMessage(buf,[buf]);
 });
 window.openImage=async(f,onConvert)=>{

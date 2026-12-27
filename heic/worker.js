@@ -1,5 +1,5 @@
 // 在背景解碼 HEIC／HEIF，回傳 RGBA 像素
-importScripts('libheif-bundle.js');
+importScripts(self.LIB||'libheif-bundle.js');
 const ready=typeof libheif==='function'?Promise.resolve(libheif()):Promise.resolve(libheif);
 onmessage=async e=>{
   try{

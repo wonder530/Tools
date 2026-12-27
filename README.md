@@ -15,6 +15,10 @@
 
 版本號：寫在每個工具 `index.html` 的 `<meta name="version" content="N">`，每次改版加 1，工具頁和目錄會自動顯示「第 N 版」。
 
-QR 辨識使用 [jsQR](https://github.com/cozmo/jsQR)（Apache-2.0，授權見 `qr/jsQR-LICENSE.txt`）。
+## 授權與免責
 
-HEIC／HEIF 解碼使用 [libheif-js](https://github.com/catdad-experiments/libheif-js) 1.23.7（LGPL-3.0，未修改，授權見 `heic/libheif-LICENSE.txt`）。
+- 第三方元件、授權全文與 HEVC 專利說明：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+- 這是個人自用的非商業專案，依「現狀」提供，不作任何明示或默示的保證。在法律允許的範圍內，作者不對使用結果、資料遺失或任何損害負責。
+- 除第三方元件外，本專案沒有授予他人重製、修改或散布的授權。
+- 請只處理你有權使用的圖片與資料；浮水印只能降低被盜用的機會，不能保證防止盜用。
+- 圖片、掃描內容與錄影都在使用者的裝置上處理，不會上傳給作者。訂閱整理登入後會連線到 Google；碰碰車會向 Google Fonts 載入字型。
